@@ -1,12 +1,12 @@
 /**
- * 起動画面。スタート画面の 3D と同じ構図の静止画を出し、そのまま 3D へつなげる。
+ * 起動画面。スタート画面の動画の1コマ目と同じ静止画を出し、そのまま動画へつなげる。
  * 認証の確認が終わり、最低表示時間が過ぎたら消える。タップするとすぐ消える。
  */
 import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet } from "react-native";
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 
-import { DEEP_GREEN, GOLF_POSTER } from "@/components/green/golf-hero-shared";
+import { DEEP_GREEN, GOLF_POSTER, golfClip } from "@/components/green/golf-hero-shared";
 import { StartTitle } from "@/components/green/start-title";
 
 type Props = {
@@ -43,7 +43,7 @@ export function AnimatedSplash({ ready, onHidden }: Props) {
       style={[StyleSheet.absoluteFill, { backgroundColor: DEEP_GREEN, zIndex: 999, elevation: 999 }, style]}
       onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
     >
-      {size.w > 0 && <Image source={GOLF_POSTER.start} style={{ position: "absolute", width: size.w, height: size.h }} resizeMode="cover" />}
+      {size.w > 0 && <Image source={GOLF_POSTER[golfClip("start", size.w, size.h)]} style={{ position: "absolute", width: size.w, height: size.h }} resizeMode="cover" />}
       {size.w > 0 && <StartTitle width={size.w} height={size.h} />}
       <Pressable style={StyleSheet.absoluteFill} onPress={() => setSkip(true)} accessibilityRole="button" accessibilityLabel="タップして続ける" />
     </Animated.View>

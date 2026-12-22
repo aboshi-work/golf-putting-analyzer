@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 import { GolfHero } from "@/components/green/golf-hero";
-import { DEEP_GREEN, ON_GREEN, ON_GREEN_MUTED } from "@/components/green/golf-hero-shared";
+import { DEEP_GREEN, ON_GREEN, ON_GREEN_MUTED, SCENE_SHADE } from "@/components/green/golf-hero-shared";
 import { formatStrokes, useHeroNumber } from "@/components/analysis/ui";
 import { RoundRow } from "@/components/round/round-row";
 import { NUM_LIGHT } from "@/constants/theme";
@@ -91,10 +91,10 @@ export function HomeDashboard({
         <GolfHero variant="home" width={screenW} height={heroH} label="グリーンの上を、ボールがカップへ転がっていく" />
         <Svg pointerEvents="none" width={screenW} height={heroH} style={{ position: "absolute", left: 0, top: 0 }}>
           <Defs>
-            <LinearGradient id="homeShade" x1="0.78" y1="0.3" x2="0.12" y2="0.92">
-              <Stop offset={0.12} stopColor={DEEP_GREEN} stopOpacity={0} />
-              <Stop offset={0.6} stopColor={DEEP_GREEN} stopOpacity={0.7} />
-              <Stop offset={1} stopColor={DEEP_GREEN} stopOpacity={0.92} />
+            <LinearGradient id="homeShade" x1="0.7" y1="0.36" x2="0.18" y2="1">
+              <Stop offset={0} stopColor={SCENE_SHADE} stopOpacity={0} />
+              <Stop offset={0.5} stopColor={SCENE_SHADE} stopOpacity={0.6} />
+              <Stop offset={1} stopColor={SCENE_SHADE} stopOpacity={0.8} />
             </LinearGradient>
           </Defs>
           <Rect x={0} y={0} width={screenW} height={heroH} fill="url(#homeShade)" />

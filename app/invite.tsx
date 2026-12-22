@@ -99,7 +99,7 @@ export default function InviteScreen() {
   };
 
   const title = state.kind === "ready" ? `${state.owner}から\n招待が届いています` : state.kind === "error" ? "招待を開けません" : "招待を確認しています";
-  const subtitle = state.kind === "ready" ? "パッティングの分析とラウンドを見られます。" : state.kind === "error" ? state.message : "";
+  const subtitle = state.kind === "ready" ? "分析とラウンドが見られます" : state.kind === "error" ? state.message : "";
   const link = (label: string, onPress: () => void) => (
     <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" style={({ pressed }) => ({ minHeight: 50, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
       <Text style={{ color: ON_GREEN, fontSize: 16 }}>{label}</Text>
