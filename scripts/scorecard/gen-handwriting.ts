@@ -5,6 +5,8 @@
  *   npx tsx scripts/scorecard/gen-handwriting.ts <MNISTの場所> <出力先>
  *   FIXTURE_DIR=<出力先> npx tsx scripts/scorecard/eval-ocr.ts
  *
+ * FLAT=1 を付けると、変形する前の「白紙」と「記入済み」を高解像度で書き出す（gen-rough.py がシワ・手ぶれを付ける材料）。
+ *
  * MNIST は https://ossci-datasets.s3.amazonaws.com/mnist/ の t10k-images-idx3-ubyte と t10k-labels-idx1-ubyte（展開済み）。
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -67,6 +69,13 @@ const SHOTS: Shot[] = [
   { name: "hw-vga-2", seed: 12, side: "in", ink: "pencil", w: 480, h: 640, scale: 1, transform: "perspective(900px) rotateX(-4deg) rotateY(4deg) scale(.55)" },
 ];
 
+/** 歩き書き・シワの写真の材料（gen-rough.py の CASES と名前を合わせる） */
+const FLAT_SHOTS: Shot[] = [
+  "walk-pen", "walk-pencil", "pocket-pen", "pocket-pencil", "crumple-pen", "crumple-pencil",
+  "sweat-pen", "sweat-pencil", "tent-pen", "shadow-pencil", "thumb-pen", "worst-pen",
+].map((n, i) => ({ name: `hw-${n}`, seed: Number(process.env.SEED ?? 100) + i, side: i % 2 ? "in" : "out", ink: n.endsWith("pencil") ? "pencil" : "pen", w: 840, h: 1008, scale: 3, transform: "none" }));
+const FLAT = process.env.FLAT === "1";
+
 const pad = (v: number) => (v < 10 ? `0${v}` : `${v}`);
 
 function build(shot: Shot): { svg: string; fill: CardFill } {
@@ -122,13 +131,20 @@ function build(shot: Shot): { svg: string; fill: CardFill } {
 
 async function main() {
   mkdirSync(outDir, { recursive: true });
+  const shots = FLAT ? FLAT_SHOTS : SHOTS;
+  if (FLAT) {
+    for (const side of ["out", "in"] as const) {
+      const blank = buildCardSvg(side, { width: "840px", height: `${(840 * CARD_H) / CARD_W}px` });
+      await edgeScreenshotAsync(`<!DOCTYPE html><meta charset="utf-8"><style>html,body{margin:0;line-height:0}</style>${blank}`, 840, 1008, path.resolve(outDir, `blank-${side}.png`), 3);
+    }
+  }
   let next = 0;
   const worker = async () => {
-    while (next < SHOTS.length) {
-      const s = SHOTS[next++];
+    while (next < shots.length) {
+      const s = shots[next++];
       if (existsSync(path.join(outDir, `${s.name}.json`))) continue; // 途中で止まったら続きから
       const { svg, fill } = build(s);
-      const html = `<!DOCTYPE html><meta charset="utf-8"><style>
+      const html = FLAT ? `<!DOCTYPE html><meta charset="utf-8"><style>html,body{margin:0;line-height:0}</style>${svg}` : `<!DOCTYPE html><meta charset="utf-8"><style>
         html,body{margin:0;height:100%;background:radial-gradient(circle at 30% 20%,#9b8b77,#6f6150);overflow:hidden}
         .c{position:absolute;left:50%;top:50%;margin:-504px 0 0 -420px;width:840px;height:1008px;transform:${s.transform};box-shadow:0 10px 26px rgba(0,0,0,.45);line-height:0;${s.filter ? `filter:${s.filter}` : ""}}
         .o{position:absolute;inset:0;background:${s.overlay ?? "none"}}</style><div class="c">${svg}<div class="o"></div></div>`;
@@ -137,7 +153,7 @@ async function main() {
     }
   };
   await Promise.all([worker(), worker(), worker()]);
-  console.log(`${SHOTS.length}枚を書き出しました: ${outDir}`);
+  console.log(`${shots.length}枚を書き出しました: ${outDir}`);
 }
 
 main().catch((e) => {

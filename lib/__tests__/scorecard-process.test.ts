@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { decodePng } from "../../tests/helpers/png";
-import { applyHomography, laplacianVariance, rgbaToGray, solveHomography, type Quad } from "../ocr-image-core";
+import { applyHomography, laplacianVariance, rgbaToGray, solveHomography, type Quad, type RgbaImage } from "../ocr-image-core";
 import type { CardFill, MarkStyle } from "../scorecard/card-svg";
 import type { CardSide } from "../scorecard/layout";
 import { CANONICAL_H, CANONICAL_W, processCardPhoto, type ChoiceMark, type InkMark } from "../scorecard/process";
@@ -13,6 +13,23 @@ function load(name: string) {
   const image = decodePng(readFileSync(path.join(FIXTURES, `${name}.png`)));
   const truth = JSON.parse(readFileSync(path.join(FIXTURES, `${name}.json`), "utf8")) as { side: CardSide; fill: CardFill };
   return { image, truth };
+}
+
+/** 紙のうねり（枠が 1.5mm ほどずれる）と、斜めにかかる濃い影を付ける */
+function wrinkleAndShade(img: RgbaImage): RgbaImage {
+  const { width: w, height: h, data } = img;
+  const out = new Uint8ClampedArray(data.length);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const sx = Math.max(0, Math.min(w - 1, Math.round(x + 5 * Math.sin(y / 58) + 2.5 * Math.sin(x / 41))));
+      const sy = Math.max(0, Math.min(h - 1, Math.round(y + 5 * Math.sin(x / 63 + 1) + 2.5 * Math.sin(y / 37))));
+      const light = x * 0.8 + y * 0.6 < (w * 0.8 + h * 0.6) / 2 ? 0.5 : 1;
+      const o = (y * w + x) * 4;
+      const i = (sy * w + sx) * 4;
+      for (let c = 0; c < 3; c++) out[o + c] = data[i + c] * light;
+      out[o + 3] = 255;
+    }
+  return { width: w, height: h, data: out };
 }
 
 describe("solveHomography", () => {
@@ -29,17 +46,18 @@ describe("solveHomography", () => {
 });
 
 describe("processCardPhoto (synthetic photos of card v4)", () => {
-  const cases: [string, number][] = [
+  const cases: [string, number, boolean?][] = [
     ["card-v4-out-pen", 0],
     ["card-v4-in-pencil-180", 180],
     ["card-v4-out-rot90", 270],
     ["card-v4-in-tilt", 0], // 向きキーを左上の■と取り違え、IN を OUT と読んでいた写真
+    ["card-v4-out-pen", 0, true], // シワと影（枠のずれ・影の境目を印と読み違えていた）
   ];
 
-  for (const [name, rotation] of cases) {
-    it(`${name}: finds the card, fixes orientation and side, reads every box`, () => {
+  for (const [name, rotation, rough] of cases) {
+    it(`${name}${rough ? " (wrinkled, half in shadow)" : ""}: finds the card, fixes orientation and side, reads every box`, () => {
       const { image, truth } = load(name);
-      const result = processCardPhoto(image);
+      const result = processCardPhoto(rough ? wrinkleAndShade(image) : image);
       expect(result).not.toBeNull();
       const { marks, location, image: rect } = result!;
       expect(rect.width).toBe(CANONICAL_W);
@@ -49,7 +67,11 @@ describe("processCardPhoto (synthetic photos of card v4)", () => {
       expect(marks.side).toBe(truth.side);
 
       const styleOf = (key: string): MarkStyle => truth.fill.markStyles?.[key] ?? truth.fill.markStyle ?? "check";
+      // シワと影の写真では、影の境目がかかった枠を「判断できない」とするのは正しい（要確認に回る）。自信を持って間違えないことを見る
+      let unsure = 0;
+      const skip = (hint: unknown) => rough === true && hint === "unsure" && ++unsure > 0;
       const expectChoice = (m: ChoiceMark, expected: number | undefined, key: string) => {
+        if (skip(m.hint)) return;
         if (expected === undefined) {
           expect(m.hint, `${key} should be blank (${m.ratios.map((r) => r.toFixed(3))})`).toBeNull();
         } else if (styleOf(key) === "circle") {
@@ -60,6 +82,7 @@ describe("processCardPhoto (synthetic photos of card v4)", () => {
         }
       };
       const expectInk = (m: InkMark, written: boolean, key: string) => {
+        if (skip(m.hint)) return;
         expect(m.hint, `${key} ink ratio ${m.ratio.toFixed(3)}`).toBe(written);
       };
 
@@ -87,23 +110,24 @@ describe("processCardPhoto (synthetic photos of card v4)", () => {
       if (truth.side === "out") {
         marks.date.forEach((d, i) => expectInk(d, Boolean(truth.fill.date?.[i]), `date[${i}]`));
       }
+      expect(unsure).toBeLessThanOrEqual(3);
     });
   }
 
   it("rejects a photo where a corner marker is out of frame and other squares look like markers", () => {
     const image = decodePng(readFileSync(path.join(FIXTURES, "stress", "stress-steep.png")));
-    expect(processCardPhoto(image)).toBeNull();
+    expect(processCardPhoto(image) === null).toBe(true);
   });
 
   it("rejects a photo whose right-hand markers are cut off", () => {
     const image = decodePng(readFileSync(path.join(FIXTURES, "card-v4-clipped.png")));
-    expect(processCardPhoto(image)).toBeNull();
+    expect(processCardPhoto(image) === null).toBe(true);
   });
 
   it("returns null when there is no card (plain image)", () => {
     const w = 400;
     const h = 300;
-    expect(processCardPhoto({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4).fill(255) })).toBeNull();
+    expect(processCardPhoto({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4).fill(255) }) === null).toBe(true);
   });
 });
 
