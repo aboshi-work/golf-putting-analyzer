@@ -176,6 +176,15 @@ export type MarkerDetection = {
  * @param expectedAspect マーク中心矩形の 高さ/幅（レイアウトから）
  */
 export function findCornerMarkers(gray: GrayImage, expectedAspect: number): MarkerDetection | null {
+  return findCornerMarkerCandidates(gray, expectedAspect, 1)[0] ?? null;
+}
+
+/**
+ * 四隅マークの候補をスコア順に返す。
+ * 形だけでは「左上の■」と「その隣の小さい■（向きキー）」を取り違えることがあるので、
+ * 呼び出し側（locateCard）が印刷の目印と照らし合わせて選ぶ。
+ */
+export function findCornerMarkerCandidates(gray: GrayImage, expectedAspect: number, limit: number): MarkerDetection[] {
   // 長い辺を約640px にそろえる。横幅基準だと縦長の写真（カード v4 は開くと縦長）が縮小されず、
   // 罫線や文字の塊が多すぎて候補の上限に達し、下側の■まで調べられないことがあった
   const longSide = Math.max(gray.width, gray.height);
@@ -199,7 +208,7 @@ export function findCornerMarkers(gray: GrayImage, expectedAspect: number): Mark
     const fill = b.area / (bw * bh);
     return fill > 0.5;
   });
-  if (candidates.length < 4) return null;
+  if (candidates.length < 4) return [];
 
   const corners: Point[] = [
     { x: 0, y: 0 },
@@ -220,10 +229,10 @@ export function findCornerMarkers(gray: GrayImage, expectedAspect: number): Mark
       .slice(0, 5)
       .map((p) => p.b);
   });
-  if (perCorner.some((list) => list.length === 0)) return null;
+  if (perCorner.some((list) => list.length === 0)) return [];
 
   const size = (b: Blob) => ((b.maxX - b.minX + 1) + (b.maxY - b.minY + 1)) / 2;
-  let best: { quad: Quad; score: number; markerSize: number } | null = null;
+  const found: { quad: Quad; score: number; markerSize: number }[] = [];
 
   for (const tl of perCorner[0]) {
     for (const tr of perCorner[1]) {
@@ -254,19 +263,51 @@ export function findCornerMarkers(gray: GrayImage, expectedAspect: number): Mark
           if (sizeNorm < 0.01 || sizeNorm > 0.07) continue;
           // スコア: 四角形が大きいほど（カードが画面を占めるほど）良い。同点なら整った形を優先
           const score = width * height * (1 - Math.abs(aspect - expectedAspect) / expectedAspect);
-          if (!best || score > best.score) {
-            best = { quad, score, markerSize: (sMin + sMax) / 2 };
-          }
+          found.push({ quad, score, markerSize: (sMin + sMax) / 2 });
         }
       }
     }
   }
-  if (!best) return null;
-  return {
-    quad: best.quad.map((p) => ({ x: (p.x + 0.5) * scale, y: (p.y + 0.5) * scale })) as Quad,
-    score: best.score * scale * scale,
-    markerSize: best.markerSize * scale,
-  };
+  return found
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((b) => ({
+      quad: b.quad.map((p) => ({ x: (p.x + 0.5) * scale, y: (p.y + 0.5) * scale })) as Quad,
+      score: b.score * scale * scale,
+      markerSize: b.markerSize * scale,
+    }));
+}
+
+/** 縮小画像で見つけたマークの中心を、元の解像度の画素の重心で追い込む（枠の位置ずれを減らす） */
+export function refineMarkerCenter(gray: GrayImage, p: Point, markerSize: number): Point {
+  const half = markerSize * 0.85;
+  const x0 = Math.max(0, Math.floor(p.x - half));
+  const x1 = Math.min(gray.width - 1, Math.ceil(p.x + half));
+  const y0 = Math.max(0, Math.floor(p.y - half));
+  const y1 = Math.min(gray.height - 1, Math.ceil(p.y + half));
+  let lo = 255;
+  let hi = 0;
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      const v = gray.data[y * gray.width + x];
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+  if (hi - lo < 40) return p;
+  const mid = (lo + hi) / 2;
+  let sx = 0;
+  let sy = 0;
+  let n = 0;
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++)
+      if (gray.data[y * gray.width + x] < mid) {
+        sx += x;
+        sy += y;
+        n++;
+      }
+  if (n === 0) return p;
+  const q = { x: sx / n, y: sy / n };
+  return dist(p, q) < markerSize * 0.3 ? q : p; // 大きく動くのは隣の印刷や影を拾ったとき
 }
 
 // ─── 射影変換 ────────────────────────────────────────────────────────────────

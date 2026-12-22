@@ -34,29 +34,38 @@ export function encodeJpegBase64(img: RgbaImage, quality = 88): string {
   return Buffer.from(out.data).toString("base64");
 }
 
-/** 面積平均で縮小（整数倍） */
+/**
+ * 面積平均で縮小する（端数の倍率も可）。
+ * 整数倍だけだと、上限を少し超えた写真（例 2900px）が半分まで縮み、細い線がつぶれていた。
+ */
 export function downscaleRgba(img: RgbaImage, maxLongSide: number): RgbaImage {
-  const factor = Math.ceil(Math.max(img.width, img.height) / maxLongSide);
-  if (factor <= 1) return img;
-  const w = Math.floor(img.width / factor);
-  const h = Math.floor(img.height / factor);
+  const f = Math.max(img.width, img.height) / maxLongSide;
+  if (f <= 1) return img;
+  const w = Math.floor(img.width / f);
+  const h = Math.floor(img.height / f);
   const out = new Uint8ClampedArray(w * h * 4);
-  const area = factor * factor;
   for (let y = 0; y < h; y++) {
+    const sy0 = Math.floor(y * f);
+    const sy1 = Math.max(sy0 + 1, Math.min(img.height, Math.round((y + 1) * f)));
     for (let x = 0; x < w; x++) {
-      const acc = [0, 0, 0];
-      for (let dy = 0; dy < factor; dy++) {
-        let i = ((y * factor + dy) * img.width + x * factor) * 4;
-        for (let dx = 0; dx < factor; dx++, i += 4) {
-          acc[0] += img.data[i];
-          acc[1] += img.data[i + 1];
-          acc[2] += img.data[i + 2];
+      const sx0 = Math.floor(x * f);
+      const sx1 = Math.max(sx0 + 1, Math.min(img.width, Math.round((x + 1) * f)));
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      for (let sy = sy0; sy < sy1; sy++) {
+        let i = (sy * img.width + sx0) * 4;
+        for (let sx = sx0; sx < sx1; sx++, i += 4) {
+          r += img.data[i];
+          g += img.data[i + 1];
+          b += img.data[i + 2];
         }
       }
+      const n = (sy1 - sy0) * (sx1 - sx0);
       const o = (y * w + x) * 4;
-      out[o] = acc[0] / area;
-      out[o + 1] = acc[1] / area;
-      out[o + 2] = acc[2] / area;
+      out[o] = r / n;
+      out[o + 1] = g / n;
+      out[o + 2] = b / n;
       out[o + 3] = 255;
     }
   }

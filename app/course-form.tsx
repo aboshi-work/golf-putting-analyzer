@@ -92,7 +92,7 @@ export default function CourseFormScreen() {
             width: "100%",
             borderBottomWidth: 1,
             borderBottomColor: colors.border,
-            backgroundColor: colors.surface,
+            backgroundColor: colors.background,
             alignItems: "center",
           }}
         >
@@ -108,7 +108,7 @@ export default function CourseFormScreen() {
               disabled={isSaving}
               style={{ minHeight: 36, paddingHorizontal: 14, borderRadius: 8, backgroundColor: colors.primary, justifyContent: "center", opacity: isSaving ? 0.6 : 1 }}
             >
-              <Text style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "800" }}>{isSaving ? "保存中..." : "保存"}</Text>
+              <Text style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "600" }}>{isSaving ? "保存中..." : "保存"}</Text>
             </Pressable>
           </View>
         </View>
@@ -211,7 +211,7 @@ export default function CourseFormScreen() {
                       accessibilityLabel="グリーンを追加"
                       style={{ paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" }}
                     >
-                      <Text style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "800" }}>追加</Text>
+                      <Text style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "600" }}>追加</Text>
                     </Pressable>
                   </View>
                 </View>

@@ -8,28 +8,12 @@ import { Pressable, Text, View, type ViewStyle } from "react-native";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useColors } from "@/hooks/use-colors";
-import { shadowSm } from "@/lib/card-shadow";
 
-export function Card({ children, style, padded = true }: { children: ReactNode; style?: ViewStyle; padded?: boolean }) {
+/** 画面の1区切り。箱や影は使わず、上の罫線と余白で区切る */
+export function Card({ children, style, first }: { children: ReactNode; style?: ViewStyle; /** 画面の先頭（罫線を引かない） */ first?: boolean }) {
   const colors = useColors();
-  const isDark = useColorScheme() === "dark";
   return (
-    <View
-      style={[
-        {
-          backgroundColor: colors.surface,
-          borderRadius: 22,
-          borderWidth: isDark ? 1 : 0,
-          borderColor: colors.border,
-          padding: padded ? 20 : 0,
-          overflow: "hidden",
-        },
-        shadowSm,
-        style,
-      ]}
-    >
-      {children}
-    </View>
+    <View style={[{ paddingTop: first ? 4 : 28, paddingBottom: 12, borderTopWidth: first ? 0 : 1, borderTopColor: colors.border }, style]}>{children}</View>
   );
 }
 
@@ -42,8 +26,8 @@ export function SectionTitle({ title, subtitle, right }: { title: string; subtit
           accessibilityRole="header"
           style={{
             color: colors.foreground,
-            fontSize: 19,
-            fontWeight: "800",
+            fontSize: 20,
+            fontWeight: "700",
             letterSpacing: -0.3,
           }}
         >
@@ -75,7 +59,7 @@ export function Chip({
   textColor?: string;
 }) {
   const colors = useColors();
-  const tint = color ?? colors.primary;
+  const tint = color ?? colors.foreground;
   return (
     <Pressable
       onPress={onPress}
@@ -85,8 +69,8 @@ export function Chip({
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
-        paddingHorizontal: 13,
-        minHeight: 36,
+        paddingHorizontal: 14,
+        minHeight: 38,
         borderRadius: 18,
         borderWidth: textColor ? 1 : 0,
         borderColor: selected ? tint : "rgba(255,255,255,0.22)",
@@ -103,10 +87,10 @@ export function Chip({
       {dot ? <View style={{ width: 9, height: 9, borderRadius: 4.5, backgroundColor: dot, opacity: selected ? 1 : 0.35 }} /> : null}
       <Text
         style={{
-          color: textColor ?? (selected ? colors.onPrimary : colors.foreground),
+          color: textColor ?? (selected ? colors.background : colors.foreground),
           opacity: textColor && !selected ? 0.75 : 1,
           fontSize: 13,
-          fontWeight: selected ? "800" : "600",
+          fontWeight: selected ? "600" : "600",
         }}
       >
         {label}
@@ -125,6 +109,7 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
 }) {
   const colors = useColors();
+  const isDark = useColorScheme() === "dark";
   return (
     <View
       accessibilityRole="tablist"
@@ -144,10 +129,10 @@ export function Segmented<T extends string>({
               alignItems: "center",
               justifyContent: "center",
               borderRadius: 11,
-              backgroundColor: active ? colors.primary : "transparent",
+              backgroundColor: active ? (isDark ? colors.border : colors.background) : "transparent",
             }}
           >
-            <Text style={{ color: active ? colors.onPrimary : colors.muted, fontSize: 14, fontWeight: active ? "800" : "600" }}>{o.label}</Text>
+            <Text style={{ color: active ? colors.foreground : colors.muted, fontSize: 14, fontWeight: active ? "600" : "600" }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -159,10 +144,10 @@ export function StatTile({ label, value, unit, note, tone }: { label: string; va
   const colors = useColors();
   const color = tone === "good" ? colors.success : tone === "bad" ? colors.error : colors.foreground;
   return (
-    <View style={{ flex: 1, minWidth: 130, paddingVertical: 14, paddingHorizontal: 14, borderRadius: 16, backgroundColor: colors.background }}>
+    <View style={{ flex: 1, minWidth: 96, paddingVertical: 4 }}>
       <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "600" }}>{label}</Text>
       <View style={{ flexDirection: "row", alignItems: "baseline", marginTop: 4 }}>
-        <Text style={{ color, fontSize: 26, fontWeight: "900", fontVariant: ["tabular-nums"], letterSpacing: -0.6 }}>{value}</Text>
+        <Text style={{ color, fontSize: 26, fontWeight: "700", fontVariant: ["tabular-nums"], letterSpacing: -0.6 }}>{value}</Text>
         {unit ? <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "700", marginLeft: 3 }}>{unit}</Text> : null}
       </View>
       {note ? <Text style={{ color: colors.muted, fontSize: 13, marginTop: 2 }}>{note}</Text> : null}

@@ -22,14 +22,13 @@ function shadow(
   }) as ViewStyle;
 }
 
-/** 柔らかいカード浮き上がり（枠線レスの白面用） */
-export const shadowSm = shadow(2, 10, 0.055, 2);
-/** フローティング要素（タブドック等） */
-export const shadowMd = shadow(8, 24, 0.12, 8);
+/**
+ * 影は画面の上に浮く物（タブバー・シート）だけに付ける。
+ * カードやボタンは影を付けず、面の色と罫線で区切る（shadowSm / shadowPrimary は空）。
+ */
+export const shadowSm: ViewStyle = {};
+export const shadowPrimary: ViewStyle = {};
+/** フローティング要素（タブバー等） */
+export const shadowMd = shadow(6, 24, 0.1, 8);
 /** モーダル・シート */
 export const shadowLg = shadow(14, 34, 0.18, 14);
-/** 主要CTA・センター＋ボタン */
-export const shadowPrimary = shadow(6, 16, 0.28, 6, "#16452A");
-
-/** 後方互換 */
-export const cardShadow = shadowSm;

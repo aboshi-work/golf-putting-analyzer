@@ -168,7 +168,7 @@ function Row({ cells, head }: { cells: string[]; head?: boolean }) {
       {cells.map((c, i) => (
         <Text
           key={i}
-          style={{ flex: 1, paddingVertical: 8, paddingHorizontal: 10, textAlign: i === 0 ? "left" : "right", color: head ? colors.muted : colors.foreground, fontSize: 15, fontWeight: head ? "800" : "600", fontVariant: ["tabular-nums"] }}
+          style={{ flex: 1, paddingVertical: 8, paddingHorizontal: 10, textAlign: i === 0 ? "left" : "right", color: head ? colors.muted : colors.foreground, fontSize: 15, fontWeight: head ? "600" : "600", fontVariant: ["tabular-nums"] }}
         >
           {c}
         </Text>

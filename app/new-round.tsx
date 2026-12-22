@@ -203,7 +203,7 @@ export default function NewRoundScreen() {
             width: "100%",
             borderBottomWidth: 1,
             borderBottomColor: colors.border,
-            backgroundColor: colors.surface,
+            backgroundColor: colors.background,
             paddingHorizontal: 16,
             alignItems: "center",
           }}
@@ -217,7 +217,7 @@ export default function NewRoundScreen() {
             </Text>
             {afterScan ? (
               <Pressable onPress={() => router.replace(`/round/${edit}` as never)} accessibilityRole="button" style={{ minHeight: 36, justifyContent: "center" }}>
-                <Text style={{ color: colors.primary, fontSize: 15, fontWeight: "800" }}>あとで</Text>
+                <Text style={{ color: colors.primary, fontSize: 15, fontWeight: "600" }}>あとで</Text>
               </Pressable>
             ) : (
               <View style={{ width: 32, height: 32 }} />
@@ -228,7 +228,7 @@ export default function NewRoundScreen() {
         <ScrollView style={{ width: "100%" }} contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 18, paddingBottom: 32, alignItems: "center" }} keyboardShouldPersistTaps="handled">
           <View style={{ width: "100%", maxWidth: 688, gap: 16 }}>
             {afterScan && (
-              <View style={{ padding: 14, borderRadius: 12, backgroundColor: `${colors.primary}14`, borderWidth: 1, borderColor: `${colors.primary}33` }}>
+              <View style={{ padding: 14, borderRadius: 12, backgroundColor: colors.surface }}>
                 <Text style={{ color: colors.foreground, fontSize: 14, lineHeight: 20 }}>
                   カードの記録を保存しました。天気・グリーンの速さ・使ったパターを入れると、条件別の分析ができます（あとからラウンド画面で入れても大丈夫です）。
                 </Text>
@@ -242,8 +242,6 @@ export default function NewRoundScreen() {
                 style={({ pressed }) => ({
                   padding: 14,
                   borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor: colors.border,
                   backgroundColor: colors.surface,
                   flexDirection: "row",
                   alignItems: "center",
@@ -256,7 +254,7 @@ export default function NewRoundScreen() {
                   <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "700" }}>記入済みのカードが手元にある場合</Text>
                   <Text style={{ color: colors.muted, fontSize: 13, marginTop: 2 }}>撮影から始めて、コースやパターは後からでも入れられます</Text>
                 </View>
-                <Text style={{ color: colors.primary, fontSize: 14, fontWeight: "800" }}>撮影へ →</Text>
+                <Text style={{ color: colors.primary, fontSize: 14, fontWeight: "600" }}>撮影へ</Text>
               </Pressable>
             )}
 
@@ -310,12 +308,12 @@ export default function NewRoundScreen() {
                               paddingHorizontal: 12,
                               borderRadius: 9,
                               borderWidth: 1,
-                              borderColor: active ? colors.primary : colors.border,
-                              backgroundColor: active ? colors.primary : colors.background,
+                              borderColor: active ? colors.foreground : colors.border,
+                              backgroundColor: active ? colors.foreground : colors.background,
                               justifyContent: "center",
                             }}
                           >
-                            <Text style={{ color: active ? colors.onPrimary : colors.foreground, fontSize: 14, fontWeight: active ? "800" : "600" }}>
+                            <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 14, fontWeight: active ? "600" : "600" }}>
                               {course.name}
                             </Text>
                           </Pressable>
@@ -362,17 +360,17 @@ export default function NewRoundScreen() {
                               paddingHorizontal: 14,
                               borderRadius: 10,
                               borderWidth: 1,
-                              borderColor: active ? colors.primary : colors.border,
+                              borderColor: active ? colors.foreground : colors.border,
                               backgroundColor: active ? `${colors.primary}16` : colors.background,
                               flexDirection: "row",
                               alignItems: "center",
                               justifyContent: "space-between",
                             }}
                           >
-                            <Text style={{ color: active ? colors.primary : colors.foreground, fontSize: 15, fontWeight: active ? "800" : "600" }}>
+                            <Text style={{ color: active ? colors.foreground : colors.foreground, fontSize: 15, fontWeight: active ? "600" : "600" }}>
                               {`${putter.brandName} ${putter.productName}`}
                             </Text>
-                            <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "800" }}>
+                            <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "600" }}>
                               {LABELS.putterRanking[putter.ranking]}
                             </Text>
                           </Pressable>
@@ -550,7 +548,7 @@ export default function NewRoundScreen() {
             width: "100%",
             borderTopWidth: 1,
             borderTopColor: colors.border,
-            backgroundColor: colors.surface,
+            backgroundColor: colors.background,
             paddingVertical: 12,
             paddingHorizontal: 16,
             alignItems: "center",
@@ -575,7 +573,7 @@ export default function NewRoundScreen() {
                   shadowPrimary,
                 ]}
               >
-                <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "800" }}>
+                <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "600" }}>
                   {isSubmitting ? "保存中..." : "保存する"}
                 </Text>
               </Pressable>
@@ -598,7 +596,7 @@ export default function NewRoundScreen() {
                     opacity: isSubmitting ? 0.6 : 1,
                   }}
                 >
-                  <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "800" }}>手入力へ</Text>
+                  <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "600" }}>手入力へ</Text>
                 </Pressable>
                 <Pressable
                   disabled={isSubmitting}
@@ -621,7 +619,7 @@ export default function NewRoundScreen() {
                   ]}
                 >
                   <IconSymbol name="camera.fill" size={18} color={colors.onPrimary} />
-                  <Text style={{ color: colors.onPrimary, fontSize: 15, fontWeight: "800" }}>
+                  <Text style={{ color: colors.onPrimary, fontSize: 15, fontWeight: "600" }}>
                     {isSubmitting ? "作成中..." : "保存して撮影へ"}
                   </Text>
                 </Pressable>
@@ -646,12 +644,12 @@ function QuickChip({ label, active, onPress }: { label: string; active: boolean;
         paddingHorizontal: 12,
         borderRadius: 8,
         borderWidth: 1,
-        borderColor: active ? colors.primary : colors.border,
-        backgroundColor: active ? colors.primary : colors.background,
+        borderColor: active ? colors.foreground : colors.border,
+        backgroundColor: active ? colors.foreground : colors.background,
         justifyContent: "center",
       }}
     >
-      <Text style={{ color: active ? colors.onPrimary : colors.foreground, fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+      <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
         {label}
       </Text>
     </Pressable>
@@ -683,12 +681,12 @@ function OptionRow<T extends string>({
               paddingHorizontal: 14,
               borderRadius: 9,
               borderWidth: 1,
-              borderColor: active ? colors.primary : colors.border,
-              backgroundColor: active ? colors.primary : colors.background,
+              borderColor: active ? colors.foreground : colors.border,
+              backgroundColor: active ? colors.foreground : colors.background,
               justifyContent: "center",
             }}
           >
-            <Text style={{ color: active ? colors.onPrimary : colors.foreground, fontSize: 14, fontWeight: active ? "800" : "600" }}>
+            <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 14, fontWeight: active ? "600" : "600" }}>
               {o.label}
             </Text>
           </Pressable>

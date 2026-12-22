@@ -17,7 +17,6 @@ import { SERIF_FONT } from "@/constants/theme";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
-import { shadowPrimary, shadowSm } from "@/lib/card-shadow";
 import { hapticLight } from "@/lib/haptics";
 import { prepareScorecardImage, type PreparedImage } from "@/lib/ocr-image";
 import { demoOcrResults } from "@/lib/demo-ocr";
@@ -29,8 +28,8 @@ import { trpc } from "@/lib/trpc";
 type Shot = { uri: string; base64: string; prepared?: PreparedImage };
 
 const SIDE_INFO: Record<CardSide, { title: string; sub: string }> = {
-  out: { title: "OUT カード", sub: "1〜9番・開いて撮影" },
-  in: { title: "IN カード", sub: "10〜18番・開いて撮影" },
+  out: { title: "OUT カード", sub: "1〜9番" },
+  in: { title: "IN カード", sub: "10〜18番" },
 };
 
 /** カードを開いた状態の 幅 / 高さ（縦長） */
@@ -91,8 +90,20 @@ export default function ScanCardScreen() {
     }
   };
 
-  const pick = async (side: CardSide) => {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1, base64: true, allowsMultipleSelection: false });
+  /**
+   * 撮影を始める。Web は端末の標準カメラを開く
+   * （ページ内のカメラは解像度を指定できず、数字がつぶれるほど小さい写真になることがあるため）
+   */
+  const openCamera = (side: CardSide) => {
+    if (Platform.OS === "web") void pick(side, true);
+    else setCameraFor(side);
+  };
+
+  const pick = async (side: CardSide, camera = false) => {
+    const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 1, base64: true, allowsMultipleSelection: false };
+    const result = camera
+      ? await ImagePicker.launchCameraAsync({ ...options, cameraType: ImagePicker.CameraType.back })
+      : await ImagePicker.launchImageLibraryAsync(options);
     if (result.canceled || result.assets.length === 0) return;
     const asset = result.assets[0];
     let base64 = asset.base64 ?? null;
@@ -138,6 +149,7 @@ export default function ScanCardScreen() {
               preview: res.preview ?? prepared.base64,
               rectified: res.meta.rectified,
               blurry: res.meta.blurry,
+              verified: res.meta.verified,
             };
             doneRef.current.set(shot.uri, r);
             results.push(r);
@@ -173,13 +185,13 @@ export default function ScanCardScreen() {
   if (analyzing) {
     return (
       <ScreenContainer className="items-center justify-center p-6">
-        <View style={[{ backgroundColor: colors.surface, borderRadius: 24, padding: 28, alignItems: "center", width: "100%", maxWidth: 380 }, shadowSm]}>
+        <View style={{ alignItems: "center", width: "100%", maxWidth: 380 }}>
           <ActivityIndicator size="large" color={colors.primary} />
-          <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "900", marginTop: 18 }}>読み取り中…</Text>
+          <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "700", marginTop: 18 }}>読み取り中…</Text>
           <Text style={{ color: colors.muted, fontSize: 15, textAlign: "center", marginTop: 8, lineHeight: 22 }}>
             向きと傾きを補正し、チェック欄は画像から直接判定、数字は AI が2回読んで照合しています
           </Text>
-          <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "800", marginTop: 16 }}>{`${analyzing.done} / ${analyzing.total} 面`}</Text>
+          <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "600", marginTop: 16 }}>{`${analyzing.total}枚中 ${analyzing.done}枚 完了`}</Text>
         </View>
       </ScreenContainer>
     );
@@ -191,9 +203,9 @@ export default function ScanCardScreen() {
       return (
         <ScreenContainer className="p-6 items-center justify-center">
           <IconSymbol name="camera.fill" size={48} color={colors.muted} />
-          <Text style={{ color: colors.foreground, fontSize: 18, fontWeight: "900", marginTop: 12 }}>カメラの許可が必要です</Text>
+          <Text style={{ color: colors.foreground, fontSize: 18, fontWeight: "700", marginTop: 12 }}>カメラの許可が必要です</Text>
           <Pressable onPress={requestPermission} style={{ marginTop: 16, backgroundColor: colors.primary, borderRadius: 14, minHeight: 48, paddingHorizontal: 20, justifyContent: "center" }}>
-            <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "800" }}>カメラを許可</Text>
+            <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "600" }}>カメラを許可</Text>
           </Pressable>
           <Pressable onPress={() => setCameraFor(null)} style={{ marginTop: 10, minHeight: 44, justifyContent: "center" }}>
             <Text style={{ color: colors.primary, fontSize: 16, fontWeight: "700" }}>戻る</Text>
@@ -212,7 +224,7 @@ export default function ScanCardScreen() {
               <Pressable onPress={() => setCameraFor(null)} accessibilityLabel="戻る" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
                 <IconSymbol name="arrow.left" size={24} color="#FFFFFF" />
               </Pressable>
-              <Text style={{ color: "#FFFFFF", fontSize: 18, fontWeight: "900" }}>{`${SIDE_INFO[cameraFor].title}（${SIDE_INFO[cameraFor].sub}）`}</Text>
+              <Text style={{ color: "#FFFFFF", fontSize: 18, fontWeight: "700" }}>{`${SIDE_INFO[cameraFor].title}（${SIDE_INFO[cameraFor].sub}）`}</Text>
               <Pressable onPress={() => setTorch((t) => !t)} accessibilityLabel="ライト" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
                 <IconSymbol name={torch ? "bolt.fill" : "bolt.slash.fill"} size={22} color={torch ? "#FFD54F" : "#FFFFFF"} />
               </Pressable>
@@ -234,7 +246,7 @@ export default function ScanCardScreen() {
             </View>
             <View style={{ flex: 1, backgroundColor: DARK, alignItems: "center", justifyContent: "center", padding: 20 }}>
               <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "700", textAlign: "center", lineHeight: 24 }}>
-                カードを横向きに置き、四隅の■を黄色い枠に合わせて{"\n"}真上から撮影してください
+                カードを開いて縦に置き、四隅の■を黄色い枠に合わせて{"\n"}真上から撮影してください
               </Text>
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-around", padding: 20, paddingBottom: Platform.OS === "ios" ? 44 : 24, backgroundColor: DARK }}>
@@ -265,8 +277,8 @@ export default function ScanCardScreen() {
       <ScrollView contentContainerStyle={{ alignItems: "center", paddingBottom: 24 }}>
         <View style={{ width: contentW, gap: 14, paddingTop: 8 }}>
           {isDemo && (
-            <View style={[{ backgroundColor: colors.surface, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 10 }, shadowSm]}>
-              <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "900" }}>デモモードでは、サンプルのカードで試せます</Text>
+            <View style={{ backgroundColor: colors.surface, borderRadius: 14, padding: 16, gap: 10 }}>
+              <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "700" }}>デモモードでは、サンプルのカードで試せます</Text>
               <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 20 }}>
                 実際の読み取り（AI）はログインが必要です。記入済みのサンプルを読み取った結果で、確認と保存の流れを試せます。
               </Text>
@@ -278,7 +290,7 @@ export default function ScanCardScreen() {
                 accessibilityRole="button"
                 style={{ minHeight: 50, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary }}
               >
-                <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "900" }}>サンプルのカードで試す</Text>
+                <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "700" }}>サンプルのカードで試す</Text>
               </Pressable>
             </View>
           )}
@@ -288,86 +300,109 @@ export default function ScanCardScreen() {
               <Text style={{ color: colors.foreground, fontSize: 14 }}>{notice}</Text>
             </View>
           )}
-          {(["out", "in"] as CardSide[]).map((side) => (
-            <SlotCard
-              key={side}
-              side={side}
-              shot={shots[side]}
-              width={contentW}
-              onCamera={() => setCameraFor(side)}
-              onPick={() => void pick(side)}
-              onRemove={() => setShots((p) => ({ ...p, [side]: null }))}
-            />
-          ))}
-          <View style={{ padding: 14, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: 6 }}>
-            <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "900" }}>きれいに読むコツ</Text>
-            <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>
-              ・四隅の■が4つとも写ればOK（逆さ・縦向きでも自動で直します）{"\n"}
-              ・影が入らない明るい場所で、カードを平らに{"\n"}
-              ・「■未検出」と出たら撮り直すと精度が上がります
+          <Text style={{ color: colors.foreground, fontSize: 16, lineHeight: 25 }}>カードを開いて、1枚ずつ撮ってください。片方だけでも読み取れます。</Text>
+          <View style={{ flexDirection: "row", gap: 16 }}>
+            {(["out", "in"] as CardSide[]).map((side) => (
+              <CardSlot
+                key={side}
+                side={side}
+                shot={shots[side]}
+                width={(contentW - 16) / 2}
+                onCamera={() => openCamera(side)}
+                onPick={() => void pick(side)}
+                onRemove={() => setShots((p) => ({ ...p, [side]: null }))}
+              />
+            ))}
+          </View>
+          <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 20, marginTop: 8, gap: 6 }}>
+            <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "700" }}>きれいに読むコツ</Text>
+            <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 24 }}>
+              四隅の■を4つとも写す（逆さや横向きは自動で直します）{"\n"}
+              影が入らない明るい場所で、カードを平らにする{"\n"}
+              カードを画面いっぱいに写す
             </Text>
           </View>
         </View>
       </ScrollView>
-      <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface }}>
+      <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background }}>
         <Pressable
           disabled={count === 0 || isDemo}
           onPress={() => void start()}
           accessibilityRole="button"
-          style={[{ minHeight: 54, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary, opacity: count === 0 || isDemo ? 0.4 : 1 }, shadowPrimary]}
+          style={{ minHeight: 54, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary, opacity: count === 0 || isDemo ? 0.4 : 1 }}
         >
-          <Text style={{ color: colors.onPrimary, fontSize: 17, fontWeight: "900" }}>{count === 0 ? "カードを撮影してください" : `${count}枚を読み取る`}</Text>
+          <Text style={{ color: colors.onPrimary, fontSize: 17, fontWeight: "700" }}>{count === 0 ? "カードを撮影してください" : `${count}枚を読み取る`}</Text>
         </Pressable>
       </View>
     </ScreenContainer>
   );
 }
 
-function SlotCard({ side, shot, width, onCamera, onPick, onRemove }: { side: CardSide; shot: Shot | null; width: number; onCamera: () => void; onPick: () => void; onRemove: () => void }) {
+/** カードと同じ縦長の枠。撮る前は枠だけ、撮ったあとは補正済みの写真を見せる */
+function CardSlot({ side, shot, width, onCamera, onPick, onRemove }: { side: CardSide; shot: Shot | null; width: number; onCamera: () => void; onPick: () => void; onRemove: () => void }) {
   const colors = useColors();
   const info = SIDE_INFO[side];
-  const thumbW = Math.min(width - 32, 420);
   const p = shot?.prepared;
-  const badge = !shot ? null : !p ? { text: "確認中…", color: colors.muted } : p.rectified ? { text: p.blur?.isBlurry ? "補正OK・ブレ?" : "補正OK", color: p.blur?.isBlurry ? colors.warning : colors.success } : Platform.OS === "web" ? { text: "■未検出", color: colors.warning } : { text: "撮影済み", color: colors.success };
+  const status = !shot
+    ? null
+    : !p
+      ? { text: "確認中…", color: colors.muted }
+      : p.rectified
+        ? p.blur?.isBlurry
+          ? { text: "ぼけています。撮り直すと確実です", color: colors.error }
+          : { text: "きれいに撮れています", color: colors.success }
+        : Platform.OS === "web"
+          ? { text: "四隅の■が見つかりません。撮り直してください", color: colors.error }
+          : { text: "撮影済み", color: colors.success };
   return (
-    <View style={[{ backgroundColor: colors.surface, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 12 }, shadowSm]}>
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-        <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "900" }}>{info.title}</Text>
-        <Text style={{ color: colors.muted, fontSize: 15, fontWeight: "700" }}>{info.sub}</Text>
-        {badge && (
-          <View style={{ marginLeft: "auto", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: `${badge.color}22` }}>
-            <Text style={{ color: colors.foreground, fontSize: 13, fontWeight: "800" }}>{badge.text}</Text>
-          </View>
+    <View style={{ width, gap: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6 }}>
+        <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "700" }}>{side === "out" ? "OUT" : "IN"}</Text>
+        <Text style={{ color: colors.muted, fontSize: 15 }}>{info.sub}</Text>
+      </View>
+      <Pressable
+        onPress={onCamera}
+        accessibilityRole="button"
+        accessibilityLabel={`${info.title}を${shot ? "撮り直す" : "撮影する"}`}
+        style={({ pressed }) => ({
+          width,
+          height: width / CARD_ASPECT,
+          borderRadius: 12,
+          overflow: "hidden",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 8,
+          backgroundColor: colors.surface,
+          opacity: pressed ? 0.7 : 1,
+        })}
+      >
+        {shot ? (
+          <Image
+            source={{ uri: p?.rectified ? `data:image/jpeg;base64,${p.base64}` : shot.uri }}
+            style={{ width, height: width / CARD_ASPECT }}
+            resizeMode="contain"
+            accessibilityLabel={`${info.title}の写真`}
+          />
+        ) : (
+          <>
+            <IconSymbol name="camera.fill" size={32} color={colors.primary} />
+            <Text style={{ color: colors.primary, fontSize: 16, fontWeight: "700" }}>撮影する</Text>
+          </>
         )}
-      </View>
-      {shot ? (
-        <Image
-          source={{ uri: p?.rectified ? `data:image/jpeg;base64,${p.base64}` : shot.uri }}
-          style={{ width: thumbW, height: thumbW / CARD_ASPECT, borderRadius: 10, alignSelf: "center", backgroundColor: colors.background }}
-          resizeMode="contain"
-          accessibilityLabel={`${info.title}の写真`}
-        />
-      ) : (
-        <Pressable onPress={onCamera} style={{ height: 120, borderRadius: 14, borderWidth: 2, borderStyle: "dashed", borderColor: colors.border, alignItems: "center", justifyContent: "center", gap: 6 }}>
-          <IconSymbol name="camera.fill" size={28} color={colors.muted} />
-          <Text style={{ color: colors.muted, fontSize: 15, fontWeight: "700" }}>タップして撮影</Text>
-        </Pressable>
-      )}
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        <SlotButton label={shot ? "撮り直す" : "撮影する"} icon="camera.fill" onPress={onCamera} />
-        <SlotButton label={shot ? "写真" : "写真から選ぶ"} icon="photo.on.rectangle" onPress={onPick} />
-        {shot && <SlotButton label="外す" icon="trash.fill" onPress={onRemove} />}
-      </View>
+      </Pressable>
+      {status && <Text style={{ color: status.color, fontSize: 14, fontWeight: "600", lineHeight: 20 }}>{status.text}</Text>}
+      {shot && <TextButton label="撮り直す" onPress={onCamera} />}
+      <TextButton label="写真から選ぶ" onPress={onPick} />
+      {shot && <TextButton label="外す" onPress={onRemove} />}
     </View>
   );
 }
 
-function SlotButton({ label, icon, onPress }: { label: string; icon: "camera.fill" | "photo.on.rectangle" | "trash.fill"; onPress: () => void }) {
+function TextButton({ label, onPress }: { label: string; onPress: () => void }) {
   const colors = useColors();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={{ flex: 1, flexDirection: "row", gap: 6, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" }}>
-      <IconSymbol name={icon} size={18} color={colors.primary} />
-      <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: "800" }}>{label}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+      <Text style={{ color: colors.primary, fontSize: 16, fontWeight: "600" }}>{label}</Text>
     </Pressable>
   );
 }

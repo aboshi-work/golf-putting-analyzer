@@ -1,10 +1,10 @@
 /**
  * 分析タブ（v3）。ストロークス・ゲインド（SG）を軸に「どこで何打失っているか」を見せる。
  *
- *   1. 結論: 基準に対して1ラウンド何打の得/損か、パット数を「距離の難しさ」と「腕前」に分解
- *   2. グリーンマップ（3D）: 1st パットの位置と結果
- *   3. 練習の優先順位: 失っている打数が大きい順
- *   4. 距離帯別の SG / 距離別カップイン率 / ロングパットの寄せ / ライン別 / 何のパット別 / 推移 / 条件別
+ *   概要: 基準に対して1ラウンド何打の得/損か（距離の難しさと腕前に分解）・練習の優先順位・推移
+ *   距離: 距離帯別の SG・距離別カップイン率・ロングパットの寄せ
+ *   ライン: グリーンマップ（3D）・傾斜×曲がり・詳しい記録
+ *   条件: 何のパット別・パター/速さ/芝/コース別
  * 集計ロジックは lib/putting-stats.ts、考え方は docs/ANALYTICS.md。
  */
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -75,7 +75,7 @@ export default function AnalyticsScreen() {
   const router = useRouter();
   const { width: screenW } = useWindowDimensions();
   const contentW = Math.min(screenW, 760) - 32;
-  const chartW = contentW - 36;
+  const chartW = contentW;
 
   const [rounds, setRounds] = useState<Round[]>([]);
   const [handicap, setHandicap] = useState<number | null>(null);
@@ -127,9 +127,8 @@ export default function AnalyticsScreen() {
   const base = BASELINES[baseline];
 
   const scrollRef = useRef<ScrollView>(null);
-  /** 各セクションの y 位置（目次からのスクロール先） */
-  const sectionY = useRef<Partial<Record<SectionId, number>>>({});
-  const [showToc, setShowToc] = useState(false);
+  const [view, setView] = useState<ViewId>("overview");
+  const [tabsY, setTabsY] = useState(0);
 
   if (loading) {
     return (
@@ -139,11 +138,12 @@ export default function AnalyticsScreen() {
     );
   }
 
-  const anchor = (id: SectionId) => ({ onLayout: (e: { nativeEvent: { layout: { y: number } } }) => (sectionY.current[id] = e.nativeEvent.layout.y) });
-  const jump = (id: SectionId | "top") => {
-    const y = id === "top" ? 0 : Math.max(0, (sectionY.current[id] ?? 0) - 8);
-    scrollRef.current?.scrollTo({ y, animated: true });
+  /** 表示を切り替える。下のほうを見ていたら、切り替えた表示の先頭まで戻す */
+  const changeView = (v: ViewId) => {
+    setView(v);
+    scrollRef.current?.scrollTo({ y: tabsY, animated: false });
   };
+  const has = data.sg.holes > 0;
 
   return (
     <ScreenContainer>
@@ -151,13 +151,10 @@ export default function AnalyticsScreen() {
         ref={scrollRef}
         contentContainerStyle={{ paddingBottom: 116, alignItems: "center" }}
         showsVerticalScrollIndicator={false}
-        scrollEventThrottle={100}
-        onScroll={(e) => {
-          const down = e.nativeEvent.contentOffset.y > 700;
-          if (down !== showToc) setShowToc(down);
-        }}
+        stickyHeaderIndices={has ? [1] : undefined}
       >
-        <View style={{ width: contentW, gap: 16, paddingTop: 14 }}>
+        {/* 固定する見出しは onLayout の y が 0 になるので、手前の高さからタブの位置を測る */}
+        <View onLayout={(e) => setTabsY(e.nativeEvent.layout.height)} style={{ width: contentW, gap: 16, paddingTop: 14, paddingBottom: 8 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
             <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 28, fontWeight: "700", letterSpacing: 0.2 }}>
               分析
@@ -172,9 +169,7 @@ export default function AnalyticsScreen() {
                   gap: 5,
                   minHeight: 36,
                   paddingHorizontal: 10,
-                  borderRadius: 8,
-                  borderWidth: 1,
-                  borderColor: colors.border,
+                  borderRadius: 18,
                   backgroundColor: colors.surface,
                 }}
               >
@@ -202,141 +197,120 @@ export default function AnalyticsScreen() {
             </View>
           </View>
 
-          {data.sg.holes === 0 ? (
-            <EmptyState onNew={() => router.push("/new-round" as never)} />
-          ) : (
-            <>
-              {/* 目次: 1行の横スクロールにしてファーストビューで結論カードを見せる */}
-              <View {...anchor("toc")} style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border, paddingVertical: 8 }}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-                  <Text style={{ color: colors.muted, fontSize: 12, fontWeight: "700" }}>目次</Text>
-                  {SECTIONS.map((sct) => (
-                    <Pressable key={sct.id} onPress={() => jump(sct.id)} accessibilityRole="button" hitSlop={6} style={{ paddingVertical: 4 }}>
-                      <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: "600" }}>{sct.label}</Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              </View>
-              <View {...anchor("summary")}>
+          {!has && <EmptyState onNew={() => router.push("/new-round" as never)} />}
+        </View>
+
+        {has && (
+          <View style={{ width: "100%", alignItems: "center", backgroundColor: colors.background, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+            <View accessibilityRole="tablist" style={{ width: contentW, flexDirection: "row" }}>
+              {VIEWS.map((v) => {
+                const active = v.id === view;
+                return (
+                  <Pressable
+                    key={v.id}
+                    onPress={() => changeView(v.id)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    style={{ flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", borderBottomWidth: 2, borderBottomColor: active ? colors.foreground : "transparent" }}
+                  >
+                    <Text style={{ color: active ? colors.foreground : colors.muted, fontSize: 16, fontWeight: active ? "700" : "600" }}>{v.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        )}
+
+        {has && (
+          <View style={{ width: contentW, gap: 20, paddingTop: 20 }}>
+            {view === "overview" && (
+              <>
                 <SgHero sg={data.sg} baselineLabel={base.label} rounds={data.scoped.length} />
-              </View>
-              <View {...anchor("map")}>
-                <GreenMapCard points={data.points} />
-              </View>
-              <View {...anchor("practice")}>
                 <PrioritiesCard priorities={data.priorities} baselineLabel={base.short} />
-              </View>
-
-              <View {...anchor("band")}>
-              <Card>
-                <SectionTitle title="どの距離で得/損しているか" subtitle={`1打ごとの損得を打つ前の距離で分けて合計（1ラウンドあたり・${base.short}比）`} />
-                <DivergingBars
-                  width={chartW}
-                  rows={data.sg.byBand.map((b) => ({ label: b.band.label.replace(/（.*）/, ""), value: b.sgPer18 }))}
-                />
-                <Note>
-                  {data.sg.byBand.map((b) => `${b.band.label} ${b.putts}打`).join(" ／ ")}
-                </Note>
-              </Card>
-              </View>
-
-              <View {...anchor("make")}>
-              <Card>
-                <SectionTitle title="距離別カップイン率" subtitle="1st に限らず全パット。破線は比べる相手の目安" />
-                <MakeCurveChart
-                  width={chartW}
-                  baselineLabel={base.label}
-                  points={data.curve.map((c) => ({
-                    label: c.band.label,
-                    short: Number.isFinite(c.band.max) ? `〜${c.band.max}` : `${c.band.min}〜`,
-                    attempts: c.attempts,
-                    makes: c.makes,
-                    rate: c.rate,
-                    low: c.ci.low,
-                    high: c.ci.high,
-                    baseline: c.baseline,
-                  }))}
-                />
-                <Note>縦の線は「本当の実力はこの範囲にありそう」という95%の幅。回数が少ないほど長くなります。</Note>
-              </Card>
-              </View>
-
-              <View {...anchor("lag")}>
+                <Card>
+                  <SectionTitle title="ラウンドごとの推移" subtitle={`1ラウンド（18H換算）あたりの損得・${base.short}比`} />
+                  <TrendChart
+                    width={chartW}
+                    points={data.trend.map((t) => ({
+                      label: t.label,
+                      value: t.sgPer18,
+                      detail: `${t.label} ${t.courseName}：${formatStrokes(t.sgPer18)}打 ／ ${t.putts}パット（${t.holes}H）・3パット${t.threePutts}回`,
+                    }))}
+                  />
+                </Card>
+              </>
+            )}
+            {view === "distance" && (
+              <>
+                <Card first>
+                  <SectionTitle title="どの距離で得/損しているか" subtitle={`1打ごとの損得を打つ前の距離で分けて合計（1ラウンドあたり・${base.short}比）`} />
+                  <DivergingBars
+                    width={chartW}
+                    rows={data.sg.byBand.map((b) => ({ label: b.band.label.replace(/（.*）/, ""), value: b.sgPer18 }))}
+                  />
+                  <Note>
+                    {data.sg.byBand.map((b) => `${b.band.label} ${b.putts}打`).join(" ／ ")}
+                  </Note>
+                </Card>
+                <Card>
+                  <SectionTitle title="距離別カップイン率" subtitle="1st に限らず全パット。破線は比べる相手の目安" />
+                  <MakeCurveChart
+                    width={chartW}
+                    baselineLabel={base.label}
+                    points={data.curve.map((c) => ({
+                      label: c.band.label,
+                      short: Number.isFinite(c.band.max) ? `〜${c.band.max}` : `${c.band.min}〜`,
+                      attempts: c.attempts,
+                      makes: c.makes,
+                      rate: c.rate,
+                      low: c.ci.low,
+                      high: c.ci.high,
+                      baseline: c.baseline,
+                    }))}
+                  />
+                  <Note>縦の線は「本当の実力はこの範囲にありそう」という95%の幅。回数が少ないほど長くなります。</Note>
+                </Card>
                 <LagCard lag={data.lag} />
-              </View>
-              <View {...anchor("line")}>
+              </>
+            )}
+            {view === "line" && (
+              <>
+                <GreenMapCard points={data.points} />
                 <LineCard lines={data.lines} miss={data.miss} chartW={chartW} baselineShort={base.short} />
-              </View>
-              <View {...anchor("puttFor")}>
-                <PuttForCard stats={data.puttFor} gir={data.gir} />
-              </View>
-
-              <View {...anchor("trend")}>
-              <Card>
-                <SectionTitle title="ラウンドごとの推移" subtitle={`1ラウンド（18H換算）あたりの損得・${base.short}比`} />
-                <TrendChart
-                  width={chartW}
-                  points={data.trend.map((t) => ({
-                    label: t.label,
-                    value: t.sgPer18,
-                    detail: `${t.label} ${t.courseName}：${formatStrokes(t.sgPer18)}打 ／ ${t.putts}パット（${t.holes}H）・3パット${t.threePutts}回`,
-                  }))}
-                />
-              </Card>
-              </View>
-
-              <View {...anchor("detail")}>
                 <DetailCard detail={data.detail} chartW={chartW} baselineShort={base.short} />
-              </View>
-
-              <View {...anchor("conditions")}>
-              <ConditionsCard
-                chartW={chartW}
-                groups={[
-                  { title: "パター別", rows: data.putters },
-                  { title: "グリーンの速さ別", rows: data.speeds },
-                  { title: "芝の種類別", rows: data.grass },
-                  { title: "コース別", rows: data.courses },
-                ]}
-              />
-              </View>
-
-              <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
+              </>
+            )}
+            {view === "conditions" && (
+              <>
+                <PuttForCard stats={data.puttFor} gir={data.gir} />
+                <ConditionsCard
+                  chartW={chartW}
+                  groups={[
+                    { title: "パター別", rows: data.putters },
+                    { title: "グリーンの速さ別", rows: data.speeds },
+                    { title: "芝の種類別", rows: data.grass },
+                    { title: "コース別", rows: data.courses },
+                  ]}
+                />
+              </>
+            )}
+            <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19 }}>
                 基準: {base.label}（{base.note}）。{data.sg.holes}ホール・{data.sg.rounds}ラウンドを集計。距離の記入があるホールだけが対象です。
               </Text>
-            </>
-          )}
-        </View>
+          </View>
+        )}
       </ScrollView>
-      {showToc && data.sg.holes > 0 && (
-        <Pressable
-          onPress={() => jump("toc")}
-          accessibilityRole="button"
-          accessibilityLabel="目次へ戻る"
-          style={{ position: "absolute", right: 16, bottom: 98, minHeight: 44, paddingHorizontal: 16, borderRadius: 22, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.primary, shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4 }}
-        >
-          <IconSymbol name="chevron.up" size={18} color={colors.onPrimary} />
-          <Text style={{ color: colors.onPrimary, fontSize: 15, fontWeight: "800" }}>目次へ</Text>
-        </Pressable>
-      )}
     </ScreenContainer>
   );
 }
 
-type SectionId = "toc" | "summary" | "map" | "practice" | "band" | "make" | "lag" | "line" | "puttFor" | "trend" | "detail" | "conditions";
-/** 目次に出すセクション（画面の並び順） */
-const SECTIONS: { id: SectionId; label: string }[] = [
-  { id: "summary", label: "総合" },
-  { id: "map", label: "グリーンマップ" },
-  { id: "practice", label: "練習の優先順位" },
-  { id: "band", label: "距離別の損得" },
-  { id: "make", label: "カップイン率" },
-  { id: "lag", label: "寄せ" },
+type ViewId = "overview" | "distance" | "line" | "conditions";
+/** 分析の表示。1ページに11項目を縦に並べていたのを、見たいことで4つに分けた */
+const VIEWS: { id: ViewId; label: string }[] = [
+  { id: "overview", label: "概要" },
+  { id: "distance", label: "距離" },
   { id: "line", label: "ライン" },
-  { id: "puttFor", label: "何のパット" },
-  { id: "trend", label: "推移" },
-  { id: "detail", label: "詳しい記録" },
-  { id: "conditions", label: "条件別" },
+  { id: "conditions", label: "条件" },
 ];
 
 const MISS_DIR_LABEL: Record<number, string> = { 1: "手前", 2: "左", 3: "左奥", 4: "右奥", 5: "右" };
@@ -364,8 +338,8 @@ function DetailCard({ detail, chartW, baselineShort }: { detail: DetailStats; ch
     const strong = top === n;
     return (
       <View style={{ width: 88, paddingVertical: 6, borderRadius: 12, alignItems: "center", backgroundColor: strong ? `${colors.warning}33` : colors.background, borderWidth: 1, borderColor: strong ? colors.warning : colors.border }}>
-        <Text style={{ color: colors.muted, fontSize: 12, fontWeight: "800" }}>{MISS_DIR_LABEL[n]}</Text>
-        <Text style={{ color: colors.foreground, fontSize: 18, fontWeight: "900", fontVariant: ["tabular-nums"] }}>{`${p}%`}</Text>
+        <Text style={{ color: colors.muted, fontSize: 12, fontWeight: "600" }}>{MISS_DIR_LABEL[n]}</Text>
+        <Text style={{ color: colors.foreground, fontSize: 18, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{`${p}%`}</Text>
       </View>
     );
   };
@@ -375,7 +349,7 @@ function DetailCard({ detail, chartW, baselineShort }: { detail: DetailStats; ch
 
       {md.total > 0 && (
         <View style={{ gap: 10 }}>
-          <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "900" }}>{`外れた方向（${md.total}回）`}</Text>
+          <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "700" }}>{`外れた方向（${md.total}回）`}</Text>
           <View style={{ alignItems: "center", gap: 6 }}>
             <View style={{ flexDirection: "row", gap: 10 }}>
               <DirCell n={3} />
@@ -394,33 +368,33 @@ function DetailCard({ detail, chartW, baselineShort }: { detail: DetailStats; ch
 
       {detail.byTouch.length > 0 && (
         <View style={{ gap: 6, marginTop: 14 }}>
-          <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "900" }}>タッチ別（1 弱い ⇔ 5 強い）</Text>
+          <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "700" }}>タッチ別（1 弱い ⇔ 5 強い）</Text>
           <DivergingBars width={chartW} rows={detail.byTouch.map((r) => ({ label: `${r.label}（${r.putts}）`, value: r.sgPerPutt }))} />
         </View>
       )}
 
       {detail.byMental.length > 0 && (
         <View style={{ gap: 6, marginTop: 14 }}>
-          <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "900" }}>メンタル別（1 ポジティブ ⇔ 5 ネガティブ）</Text>
+          <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "700" }}>メンタル別（1 ポジティブ ⇔ 5 ネガティブ）</Text>
           <DivergingBars width={chartW} rows={detail.byMental.map((r) => ({ label: `${r.label}（${r.putts}）`, value: r.sgPerPutt }))} />
         </View>
       )}
 
       {detail.twoStage.length > 0 && (
         <View style={{ gap: 6, marginTop: 14 }}>
-          <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "900" }}>2段のライン（7m以内）</Text>
+          <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "700" }}>2段のライン（7m以内）</Text>
           <DivergingBars width={chartW} rows={detail.twoStage.map((r) => ({ label: `${r.label}（${r.putts}）`, value: r.sgPerPutt }))} />
         </View>
       )}
 
       {detail.byApproach.length > 0 && (
         <View style={{ gap: 8, marginTop: 14 }}>
-          <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "900" }}>乗せたショットの距離別</Text>
+          <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "700" }}>乗せたショットの距離別</Text>
           {detail.byApproach.map((r) => (
             <View key={r.label} style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-              <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "800", width: 96 }}>{r.label}</Text>
+              <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "600", width: 96 }}>{r.label}</Text>
               <Text style={{ color: colors.muted, fontSize: 14, flex: 1 }}>{`1st 平均 ${r.avgFirstMeters.toFixed(1)}m・${r.holes}H`}</Text>
-              <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "900", fontVariant: ["tabular-nums"] }}>{`${formatStrokes(r.sgPerHole, 2)}打/H`}</Text>
+              <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{`${formatStrokes(r.sgPerHole, 2)}打/H`}</Text>
             </View>
           ))}
           <Note>乗せたショットが近いほど 1st は短くなるのが普通です。距離の割に損をしている帯は、ショットではなくパットの課題です。</Note>
@@ -434,55 +408,55 @@ function DetailCard({ detail, chartW, baselineShort }: { detail: DetailStats; ch
 // ─── 結論カード ─────────────────────────────────────────────────────────────
 
 function SgHero({ sg, baselineLabel, rounds }: { sg: ReturnType<typeof sgSummary>; baselineLabel: string; rounds: number }) {
+  const colors = useColors();
   const pal = useDivergingColors();
   const good = sg.sgPer18 >= 0;
   const skill = -sg.sgPer18;
+  const even = Math.abs(sg.sgPer18) < 0.15;
   return (
-    <View style={{ backgroundColor: "#10271A", borderRadius: 24, padding: 20 }}>
-      <Text style={{ color: "#B9C7BC", fontSize: 14, fontWeight: "700" }}>{`${baselineLabel}と比べて（${rounds}ラウンド）`}</Text>
-      <View style={{ flexDirection: "row", alignItems: "baseline", marginTop: 6, gap: 8 }}>
-        <Text style={{ color: "#F3EFE4", fontSize: 52, fontWeight: "900", letterSpacing: -1.5, fontVariant: ["tabular-nums"] }}>
+    <View>
+      <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "600" }}>{`${baselineLabel}と比べて（${rounds}ラウンド）`}</Text>
+      <View style={{ flexDirection: "row", alignItems: "baseline", marginTop: 2, gap: 8 }}>
+        <Text style={{ color: even ? colors.foreground : good ? pal.gain : pal.loss, fontSize: 68, lineHeight: 80, fontWeight: "700", letterSpacing: -2.5, fontVariant: ["tabular-nums"] }}>
           {formatStrokes(sg.sgPer18)}
         </Text>
-        <Text style={{ color: "#F3EFE4", fontSize: 17, fontWeight: "700" }}>打 / ラウンド</Text>
+        <Text style={{ color: colors.foreground, fontSize: 17, fontWeight: "600" }}>打 / ラウンド</Text>
       </View>
-      <Text style={{ color: "#F3EFE4", fontSize: 16, marginTop: 2, lineHeight: 23 }}>
-        {Math.abs(sg.sgPer18) < 0.15
-          ? "ほぼ同じ腕前です"
+      <Text style={{ color: colors.foreground, fontSize: 17, lineHeight: 26 }}>
+        {even
+          ? "パッティングはほぼ同じ腕前です"
           : good
             ? `パッティングで1ラウンド約${sg.sgPer18.toFixed(1)}打を稼いでいます`
             : `パッティングで1ラウンド約${(-sg.sgPer18).toFixed(1)}打を失っています`}
       </Text>
 
-      {/* パット数の分解 */}
-      <View style={{ marginTop: 18, backgroundColor: "#FFFFFF0F", borderRadius: 16, padding: 14 }}>
-        <Text style={{ color: "#B9C7BC", fontSize: 13, fontWeight: "700" }}>1ラウンドのパット数の内訳</Text>
-        <View style={{ flexDirection: "row", alignItems: "center", marginTop: 8, flexWrap: "wrap", gap: 6 }}>
-          <Big value={sg.actualPer18.toFixed(1)} label="実際" />
-          <Op>=</Op>
-          <Big value={sg.expectedPer18.toFixed(1)} label="距離の難しさ" />
-          <Op>{skill >= 0 ? "+" : "−"}</Op>
-          <Big value={Math.abs(skill).toFixed(1)} label="腕前の差" color={skill > 0 ? pal.loss : pal.gain} />
-        </View>
-        <Text style={{ color: "#B9C7BC", fontSize: 13, marginTop: 8, lineHeight: 19 }}>
-          「距離の難しさ」は、同じ1st パットの距離から{baselineLabel}が打った場合のパット数。パット数が多くても、アプローチが遠いせいなら腕前の問題ではありません。
-        </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 24 }}>
+        <Big value={sg.actualPer18.toFixed(1)} label="実際のパット数" />
+        <Op>=</Op>
+        <Big value={sg.expectedPer18.toFixed(1)} label="距離の難しさ" />
+        <Op>{skill >= 0 ? "+" : "−"}</Op>
+        <Big value={Math.abs(skill).toFixed(1)} label="腕前の差" color={skill > 0 ? pal.loss : pal.gain} />
       </View>
+      <Text style={{ color: colors.muted, fontSize: 13, marginTop: 14, lineHeight: 20 }}>
+        「距離の難しさ」は、同じ1st パットの距離から{baselineLabel}が打った場合のパット数。パット数が多くても、アプローチが遠いせいなら腕前の問題ではありません。
+      </Text>
     </View>
   );
 }
 
 function Big({ value, label, color }: { value: string; label: string; color?: string }) {
+  const colors = useColors();
   return (
-    <View style={{ alignItems: "center", minWidth: 64 }}>
-      <Text style={{ color: color ?? "#F3EFE4", fontSize: 24, fontWeight: "900", fontVariant: ["tabular-nums"] }}>{value}</Text>
-      <Text style={{ color: "#B9C7BC", fontSize: 12, fontWeight: "700" }}>{label}</Text>
+    <View style={{ alignItems: "center" }}>
+      <Text style={{ color: color ?? colors.foreground, fontSize: 28, fontWeight: "700", letterSpacing: -0.6, fontVariant: ["tabular-nums"] }}>{value}</Text>
+      <Text style={{ color: colors.muted, fontSize: 13, marginTop: 2 }}>{label}</Text>
     </View>
   );
 }
 
 function Op({ children }: { children: string }) {
-  return <Text style={{ color: "#B9C7BC", fontSize: 20, fontWeight: "700", marginBottom: 14 }}>{children}</Text>;
+  const colors = useColors();
+  return <Text style={{ color: colors.muted, fontSize: 22, marginBottom: 18 }}>{children}</Text>;
 }
 
 // ─── 練習の優先順位 ─────────────────────────────────────────────────────────
@@ -513,9 +487,9 @@ function PrioritiesCard({ priorities, baselineLabel }: { priorities: ReturnType<
               <Text
                 style={{
                   width: 24,
-                  color: colors.accent,
+                  color: colors.muted,
                   fontFamily: SERIF_FONT,
-                  fontSize: 24,
+                  fontSize: 20,
                   fontWeight: "700",
                   lineHeight: 28,
                   fontVariant: ["tabular-nums"],
@@ -526,14 +500,15 @@ function PrioritiesCard({ priorities, baselineLabel }: { priorities: ReturnType<
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
                   <Text style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 17, fontWeight: "700", flex: 1 }}>{p.title}</Text>
-                  <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+                  <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"] }}>
                     {`${p.strokesPer18.toFixed(1)}打/R`}
                   </Text>
                 </View>
                 <Text style={{ color: colors.muted, fontSize: 14, marginTop: 3 }}>{p.evidence}</Text>
-                <View style={{ marginTop: 8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, backgroundColor: colors.background, borderLeftWidth: 2, borderLeftColor: colors.primary }}>
-                  <Text style={{ color: colors.foreground, fontSize: 15, lineHeight: 22 }}>{`練習：${p.drill}`}</Text>
-                </View>
+                <Text style={{ color: colors.foreground, fontSize: 15, lineHeight: 24, marginTop: 8 }}>
+                  <Text style={{ color: colors.primary, fontWeight: "700" }}>練習　</Text>
+                  {p.drill}
+                </Text>
               </View>
             </View>
           ))}
@@ -626,15 +601,15 @@ function PuttForCard({ stats, gir }: { stats: ReturnType<typeof puttForStats>; g
   const colors = useColors();
   if (stats.length === 0) return null;
   return (
-    <Card>
+    <Card first>
       <SectionTitle title="何のパットだったか" subtitle="スコアがかかったパットの決定率" />
       <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
-        {gir.holes > 0 && <StatTile label="パーオン時の平均パット" value={gir.avg.toFixed(2)} note={`${gir.holes}ホール`} />}
+        {gir.holes > 0 && <StatTile label="パーオン時" value={gir.avg.toFixed(2)} unit="打" note={`平均・${gir.holes}ホール`} />}
         {stats.find((s) => s.puttFor === "birdie") && (
-          <StatTile label="バーディ奪取率" value={stats.find((s) => s.puttFor === "birdie")!.conversion.toFixed(0)} unit="%" note="バーディパットを1パット" />
+          <StatTile label="バーディ奪取率" value={stats.find((s) => s.puttFor === "birdie")!.conversion.toFixed(0)} unit="%" note="1パットで成功" />
         )}
         {stats.find((s) => s.puttFor === "par") && (
-          <StatTile label="パーセーブ率" value={stats.find((s) => s.puttFor === "par")!.conversion.toFixed(0)} unit="%" note="パーパットを1パット" />
+          <StatTile label="パーセーブ率" value={stats.find((s) => s.puttFor === "par")!.conversion.toFixed(0)} unit="%" note="1パットで成功" />
         )}
       </View>
       <View style={{ flexDirection: "row", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border }}>
@@ -689,14 +664,14 @@ function ConditionsCard({ groups, chartW }: { groups: { title: string; rows: Ret
 function EmptyState({ onNew }: { onNew: () => void }) {
   const colors = useColors();
   return (
-    <Card style={{ alignItems: "center", paddingVertical: 32 }}>
+    <Card first style={{ alignItems: "center", paddingVertical: 32 }}>
       <IconSymbol name="chart.bar.fill" size={40} color={colors.muted} />
-      <Text style={{ color: colors.foreground, fontSize: 18, fontWeight: "800", marginTop: 12 }}>まだ分析できるデータがありません</Text>
+      <Text style={{ color: colors.foreground, fontSize: 18, fontWeight: "600", marginTop: 12 }}>まだ分析できるデータがありません</Text>
       <Text style={{ color: colors.muted, fontSize: 15, textAlign: "center", marginTop: 6, lineHeight: 22 }}>
         パッティングカードに記入してラウンドを記録すると、{"\n"}ここに損得と練習の優先順位が表示されます。
       </Text>
       <Pressable onPress={onNew} style={{ marginTop: 16, backgroundColor: colors.primary, borderRadius: 14, paddingHorizontal: 20, minHeight: 48, justifyContent: "center" }}>
-        <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "800" }}>ラウンドを記録する</Text>
+        <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "600" }}>ラウンドを記録する</Text>
       </Pressable>
     </Card>
   );

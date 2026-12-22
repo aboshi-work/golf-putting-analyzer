@@ -106,7 +106,7 @@ export default function PutterFormScreen() {
             width: "100%",
             borderBottomWidth: 1,
             borderBottomColor: colors.border,
-            backgroundColor: colors.surface,
+            backgroundColor: colors.background,
             alignItems: "center",
           }}
         >
@@ -122,7 +122,7 @@ export default function PutterFormScreen() {
               disabled={isSaving}
               style={{ minHeight: 36, paddingHorizontal: 14, borderRadius: 8, backgroundColor: colors.primary, justifyContent: "center", opacity: isSaving ? 0.6 : 1 }}
             >
-              <Text style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "800" }}>{isSaving ? "保存中..." : "保存"}</Text>
+              <Text style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "600" }}>{isSaving ? "保存中..." : "保存"}</Text>
             </Pressable>
           </View>
         </View>
@@ -176,12 +176,12 @@ export default function PutterFormScreen() {
                         paddingHorizontal: 16,
                         borderRadius: 10,
                         borderWidth: 1,
-                        borderColor: active ? colors.primary : colors.border,
-                        backgroundColor: active ? colors.primary : colors.background,
+                        borderColor: active ? colors.foreground : colors.border,
+                        backgroundColor: active ? colors.foreground : colors.background,
                         justifyContent: "center",
                       }}
                     >
-                      <Text style={{ color: active ? colors.onPrimary : colors.foreground, fontSize: 15, fontWeight: "700" }}>
+                      <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 15, fontWeight: "700" }}>
                         {LABELS.putterRanking[r]}
                       </Text>
                     </Pressable>

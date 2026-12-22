@@ -138,7 +138,7 @@ export default function ReportScreen() {
           width: "100%",
           borderBottomWidth: 1,
           borderBottomColor: colors.border,
-          backgroundColor: colors.surface,
+          backgroundColor: colors.background,
           paddingHorizontal: 16,
           paddingVertical: 10,
           alignItems: "center",
@@ -166,7 +166,7 @@ export default function ReportScreen() {
                 }}
               >
                 <IconSymbol name="printer.fill" size={16} color={colors.onPrimary} />
-                <Text style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "800" }}>印刷 / PDF</Text>
+                <Text style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "600" }}>印刷 / PDF</Text>
               </Pressable>
             ) : (
               <View style={{ width: 64 }} />
@@ -193,17 +193,17 @@ export default function ReportScreen() {
           {/* タイトル帯 */}
           <View style={{ borderBottomWidth: 2, borderBottomColor: "#184228", paddingBottom: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 8 }}>
             <View>
-              <Text style={{ color: "#9E7418", fontSize: 11, fontWeight: "800", letterSpacing: 1.2 }}>STROKE GAINED PUTTING REPORT</Text>
+              <Text style={{ color: "#9E7418", fontSize: 11, fontWeight: "600", letterSpacing: 1.2 }}>STROKE GAINED PUTTING REPORT</Text>
               <Text style={{ color: "#171C18", fontFamily: SERIF_FONT, fontSize: 24, fontWeight: "700", marginTop: 2 }}>
                 パッティング診断レポート
               </Text>
             </View>
             <View style={{ alignItems: isWide ? "flex-end" : "flex-start" }}>
-              <Text style={{ color: "#171C18", fontSize: 15, fontWeight: "800" }}>
+              <Text style={{ color: "#171C18", fontSize: 15, fontWeight: "600" }}>
                 {`${profile?.name || "プレイヤー"}${profile?.handicap != null ? `（HC ${profile.handicap}）` : ""}`}
               </Text>
               <Text style={{ color: "#5E5A52", fontSize: 12, marginTop: 2 }}>
-                {`対象: ${data.dateRange}（${data.scoped.length}R / ${data.sg.holes}H）・作成: ${issued}`}
+                {`対象: ${data.dateRange}（${data.scoped.length}R / ${data.sg.holes}H）${isWide ? "・" : "\n"}作成: ${issued}`}
               </Text>
             </View>
           </View>
@@ -219,7 +219,7 @@ export default function ReportScreen() {
                 <View style={{ flex: 1.1 }}>
                   <Text style={{ color: "#5E5A52", fontSize: 12, fontWeight: "700" }}>{`総合損得（${base.label}比）`}</Text>
                   <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6, marginTop: 4 }}>
-                    <Text style={{ color: data.sg.sgPer18 >= 0 ? "#2F78B5" : "#C96A14", fontSize: 38, fontWeight: "900", fontVariant: ["tabular-nums"] }}>
+                    <Text style={{ color: data.sg.sgPer18 >= 0 ? "#2F78B5" : "#C96A14", fontSize: 38, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
                       {formatStrokes(data.sg.sgPer18)}
                     </Text>
                     <Text style={{ color: "#171C18", fontSize: 14, fontWeight: "700" }}>打 / 18H</Text>
@@ -263,7 +263,7 @@ export default function ReportScreen() {
                         <View style={{ flex: 1 }}>
                           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
                             <Text style={{ color: "#171C18", fontFamily: SERIF_FONT, fontSize: 15, fontWeight: "700" }}>{p.title}</Text>
-                            <Text style={{ color: "#C96A14", fontSize: 13, fontWeight: "800", fontVariant: ["tabular-nums"] }}>{`${p.strokesPer18.toFixed(1)}打/R`}</Text>
+                            <Text style={{ color: "#C96A14", fontSize: 13, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{`${p.strokesPer18.toFixed(1)}打/R`}</Text>
                           </View>
                           <Text style={{ color: "#5E5A52", fontSize: 12, marginTop: 2 }}>{p.evidence}</Text>
                           <Text style={{ color: "#184228", fontSize: 12, fontWeight: "700", marginTop: 4 }}>{`練習：${p.drill}`}</Text>
@@ -299,7 +299,7 @@ export default function ReportScreen() {
                           style={{
                             color: b.sgPer18 >= 0 ? pal.gain : pal.loss,
                             fontSize: 14,
-                            fontWeight: "800",
+                            fontWeight: "600",
                             width: 68,
                             textAlign: "right",
                             fontVariant: ["tabular-nums"],
@@ -340,7 +340,7 @@ export default function ReportScreen() {
                                 style={{
                                   color: cell.putts === 0 ? "#999" : cell.sgPerPutt >= 0 ? pal.gain : pal.loss,
                                   fontSize: 13,
-                                  fontWeight: "800",
+                                  fontWeight: "600",
                                   fontVariant: ["tabular-nums"],
                                 }}
                               >
@@ -385,7 +385,7 @@ function ReportKpi({ label, value, unit }: { label: string; value: string; unit?
     <View style={{ minWidth: 96, flex: 1 }}>
       <Text style={{ color: "#5E5A52", fontSize: 11, fontWeight: "700" }}>{label}</Text>
       <View style={{ flexDirection: "row", alignItems: "baseline", marginTop: 2 }}>
-        <Text style={{ color: "#171C18", fontSize: 18, fontWeight: "800", fontVariant: ["tabular-nums"] }}>{value}</Text>
+        <Text style={{ color: "#171C18", fontSize: 18, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{value}</Text>
         {unit ? <Text style={{ color: "#5E5A52", fontSize: 11, marginLeft: 2 }}>{unit}</Text> : null}
       </View>
     </View>

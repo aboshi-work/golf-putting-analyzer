@@ -229,11 +229,11 @@ export default function HoleInputScreen() {
             <IconSymbol name="arrow.left" size={24} color={colors.foreground} />
           </Pressable>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.foreground, fontSize: 17, fontWeight: "900" }} numberOfLines={1}>{round.courseName}</Text>
+            <Text style={{ color: colors.foreground, fontSize: 17, fontWeight: "700" }} numberOfLines={1}>{round.courseName}</Text>
             <Text style={{ color: colors.muted, fontSize: 13 }}>{`${round.date.replace(/-/g, "/")}・カードと同じ順で入力`}</Text>
           </View>
           <Pressable onPress={() => void go("finish")} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: "center", borderRadius: 12, backgroundColor: colors.primary }}>
-            <Text style={{ color: colors.onPrimary, fontSize: 15, fontWeight: "800" }}>完了</Text>
+            <Text style={{ color: colors.onPrimary, fontSize: 15, fontWeight: "600" }}>完了</Text>
           </Pressable>
         </View>
 
@@ -258,13 +258,13 @@ export default function HoleInputScreen() {
                   borderRadius: 12,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: active ? colors.primary : filled ? `${colors.primary}1F` : colors.surface,
+                  backgroundColor: active ? colors.foreground : filled ? colors.surface : "transparent",
                   borderWidth: 1,
-                  borderColor: active ? colors.primary : colors.border,
+                  borderColor: active ? colors.foreground : filled ? "transparent" : colors.border,
                 }}
               >
-                <Text style={{ color: active ? colors.onPrimary : colors.foreground, fontSize: 16, fontWeight: "900" }}>{n}</Text>
-                <Text style={{ color: active ? colors.onPrimary : colors.muted, fontSize: 11, fontWeight: "700" }}>{filled ? `${d.totalPutts}打` : "–"}</Text>
+                <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 16, fontWeight: "700" }}>{n}</Text>
+                <Text style={{ color: active ? colors.background : colors.muted, fontSize: 11, fontWeight: "700" }}>{filled ? `${d.totalPutts}打` : "–"}</Text>
               </Pressable>
             );
           })}
@@ -282,7 +282,7 @@ export default function HoleInputScreen() {
             <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
               <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 30, fontWeight: "700" }}>{`${current}番`}</Text>
               {preview != null && (
-                <Text style={{ color: preview >= 0 ? pal.gain : pal.loss, fontSize: 16, fontWeight: "800" }}>
+                <Text style={{ color: preview >= 0 ? pal.gain : pal.loss, fontSize: 16, fontWeight: "600" }}>
                   {`このホール ${formatStrokes(preview, 2)}打（${BASELINES[baseline].short}比）`}
                 </Text>
               )}
@@ -310,12 +310,12 @@ export default function HoleInputScreen() {
                       borderRadius: 14,
                       alignItems: "center",
                       justifyContent: "center",
-                      backgroundColor: draft.totalPutts === n ? colors.primary : colors.surface,
+                      backgroundColor: draft.totalPutts === n ? colors.foreground : colors.surface,
                       borderWidth: 1,
-                      borderColor: draft.totalPutts === n ? colors.primary : colors.border,
+                      borderColor: draft.totalPutts === n ? colors.foreground : colors.border,
                     }}
                   >
-                    <Text style={{ color: draft.totalPutts === n ? colors.onPrimary : colors.foreground, fontSize: 22, fontWeight: "900" }}>{n === 5 ? "5+" : n}</Text>
+                    <Text style={{ color: draft.totalPutts === n ? colors.background : colors.foreground, fontSize: 22, fontWeight: "700" }}>{n === 5 ? "5+" : n}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -348,9 +348,9 @@ export default function HoleInputScreen() {
               const p = draft.putts[i];
               const holed = i + 1 === draft.totalPutts;
               return (
-                <View key={i} style={{ backgroundColor: colors.surface, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 12 }}>
+                <View key={i} style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 20, paddingBottom: 8, gap: 12 }}>
                   <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
-                    <Text style={{ color: colors.foreground, fontSize: 18, fontWeight: "900" }}>{`${ORDINAL[i]} パット`}</Text>
+                    <Text style={{ color: colors.foreground, fontSize: 18, fontWeight: "700" }}>{`${ORDINAL[i]} パット`}</Text>
                     <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "700" }}>
                       {[shiftLabel(draft.puttFor, i), holed ? "カップイン" : "外れ"].filter(Boolean).join("・")}
                     </Text>
@@ -371,9 +371,7 @@ export default function HoleInputScreen() {
                           width: 46,
                           height: 50,
                           borderRadius: 12,
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                          backgroundColor: colors.background,
+                          backgroundColor: colors.surface,
                           alignItems: "center",
                           justifyContent: "center",
                         }}
@@ -393,12 +391,10 @@ export default function HoleInputScreen() {
                           minWidth: 0,
                           height: 50,
                           borderRadius: 12,
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                          backgroundColor: colors.background,
+                          backgroundColor: colors.surface,
                           paddingHorizontal: 10,
                           fontSize: 22,
-                          fontWeight: "800",
+                          fontWeight: "600",
                           textAlign: "center",
                           fontVariant: ["tabular-nums"],
                           color: colors.foreground,
@@ -418,9 +414,7 @@ export default function HoleInputScreen() {
                           width: 46,
                           height: 50,
                           borderRadius: 12,
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                          backgroundColor: colors.background,
+                          backgroundColor: colors.surface,
                           alignItems: "center",
                           justifyContent: "center",
                         }}
@@ -432,7 +426,7 @@ export default function HoleInputScreen() {
                       </Text>
                     </View>
                     {/* よく使う距離のワンタップ選択 */}
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    <View style={{ flexDirection: "row", gap: 5 }}>
                       {(unit === "m" ? DIST_PRESETS_M[i] : DIST_PRESETS_STEP[i]).map((val) => {
                         const active = Number(draft.distText[i]) === val && draft.distText[i] !== "";
                         return (
@@ -445,18 +439,18 @@ export default function HoleInputScreen() {
                             accessibilityRole="button"
                             accessibilityState={{ selected: active }}
                             style={{
-                              minWidth: 46,
-                              minHeight: 36,
-                              paddingHorizontal: 10,
+                              flex: 1,
+                              minWidth: 0,
+                              minHeight: 40,
                               borderRadius: 9,
                               borderWidth: 1,
-                              borderColor: active ? colors.primary : colors.border,
-                              backgroundColor: active ? colors.primary : colors.background,
+                              borderColor: active ? colors.foreground : colors.border,
+                              backgroundColor: active ? colors.foreground : colors.background,
                               alignItems: "center",
                               justifyContent: "center",
                             }}
                           >
-                            <Text style={{ color: active ? colors.onPrimary : colors.foreground, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                            <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
                               {unit === "m" ? `${val}m` : `${val}歩`}
                             </Text>
                           </Pressable>
@@ -493,8 +487,8 @@ export default function HoleInputScreen() {
               );
             })}
             {recorded > 0 && (
-              <View style={{ backgroundColor: colors.surface, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 8 }}>
-                <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "900" }}>グリーンに乗せたショットの距離（任意）</Text>
+              <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 20, gap: 8 }}>
+                <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "700" }}>グリーンに乗せたショットの距離（任意）</Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                   <TextInput
                     value={draft.approachText}
@@ -508,7 +502,7 @@ export default function HoleInputScreen() {
                     placeholder="例 120"
                     placeholderTextColor={colors.muted}
                     accessibilityLabel="グリーンに乗せたショットの距離（ヤード）"
-                    style={{ flex: 1, height: 48, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background, paddingHorizontal: 14, fontSize: 18, fontWeight: "800", color: colors.foreground }}
+                    style={{ flex: 1, height: 48, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background, paddingHorizontal: 14, fontSize: 18, fontWeight: "600", color: colors.foreground }}
                   />
                   <Text style={{ color: colors.muted, fontSize: 16, fontWeight: "700", width: 64 }}>yd</Text>
                 </View>
@@ -528,14 +522,14 @@ export default function HoleInputScreen() {
             onPress={() => void go(current - 1)}
             style={{ flex: 1, minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border, opacity: current === 1 ? 0.4 : 1 }}
           >
-            <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "800" }}>← 前のホール</Text>
+            <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "600" }}>← 前のホール</Text>
           </Pressable>
           <Pressable
             disabled={saving}
             onPress={() => void go(current === 18 ? "finish" : current + 1)}
             style={{ flex: 1.4, minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary, opacity: saving ? 0.7 : 1 }}
           >
-            <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "900" }}>{saving ? "保存中…" : current === 18 ? "保存して完了" : "保存して次へ →"}</Text>
+            <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "700" }}>{saving ? "保存中…" : current === 18 ? "保存して完了" : "保存して次へ →"}</Text>
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -563,7 +557,7 @@ function PuttDetail({
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8, gap: 10 }}>
       <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={{ color: colors.primary, fontSize: 15, fontWeight: "800" }}>詳しく（任意）</Text>
+        <Text style={{ color: colors.primary, fontSize: 15, fontWeight: "600" }}>詳しく（任意）</Text>
         <IconSymbol name="chevron.down" size={18} color={colors.muted} style={{ transform: [{ rotate: open ? "180deg" : "0deg" }] }} />
       </Pressable>
       {open && (
@@ -593,7 +587,7 @@ function PuttDetail({
 
 function DetailLabel({ text }: { text: string }) {
   const colors = useColors();
-  return <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "800" }}>{text}</Text>;
+  return <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "600" }}>{text}</Text>;
 }
 
 /** 1〜5 の選択。もう一度押すと外す */
@@ -601,7 +595,7 @@ function ScalePicker({ value, left, right, onChange }: { value: Scale5 | null; l
   const colors = useColors();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "800", width: 18, textAlign: "center" }}>{left}</Text>
+      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "600", width: 18, textAlign: "center" }}>{left}</Text>
       {([1, 2, 3, 4, 5] as Scale5[]).map((n) => {
         const active = value === n;
         return (
@@ -610,13 +604,13 @@ function ScalePicker({ value, left, right, onChange }: { value: Scale5 | null; l
             onPress={() => onChange(active ? null : n)}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
-            style={{ flex: 1, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: active ? colors.primary : colors.background, borderWidth: 1, borderColor: active ? colors.primary : colors.border }}
+            style={{ flex: 1, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: active ? colors.foreground : colors.background, borderWidth: 1, borderColor: active ? colors.foreground : colors.border }}
           >
-            <Text style={{ color: active ? colors.onPrimary : colors.foreground, fontSize: 16, fontWeight: "900" }}>{n}</Text>
+            <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 16, fontWeight: "700" }}>{n}</Text>
           </Pressable>
         );
       })}
-      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "800", width: 18, textAlign: "center" }}>{right}</Text>
+      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "600", width: 18, textAlign: "center" }}>{right}</Text>
     </View>
   );
 }
@@ -635,9 +629,9 @@ function MissDirectionPad({ value, onChange }: { value: MissDirection | null; on
         accessibilityRole="button"
         accessibilityLabel={`外れた方向 ${label}`}
         accessibilityState={{ selected: active }}
-        style={{ width: 84, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: active ? colors.primary : colors.background, borderWidth: 1, borderColor: active ? colors.primary : colors.border }}
+        style={{ width: 84, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: active ? colors.foreground : colors.background, borderWidth: 1, borderColor: active ? colors.foreground : colors.border }}
       >
-        <Text style={{ color: active ? colors.onPrimary : colors.foreground, fontSize: 14, fontWeight: "800" }}>{label}</Text>
+        <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 14, fontWeight: "600" }}>{label}</Text>
       </Pressable>
     );
   };
@@ -662,7 +656,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-        <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "900" }}>{label}</Text>
+        <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "700" }}>{label}</Text>
         {hint ? <Text style={{ color: colors.muted, fontSize: 13 }}>{hint}</Text> : null}
       </View>
       {children}
@@ -688,12 +682,12 @@ function Options<T extends string>({ options, value, onChange }: { options: { va
               borderRadius: 12,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: active ? colors.primary : colors.background,
+              backgroundColor: active ? colors.foreground : colors.background,
               borderWidth: 1,
-              borderColor: active ? colors.primary : colors.border,
+              borderColor: active ? colors.foreground : colors.border,
             }}
           >
-            <Text style={{ color: active ? colors.onPrimary : colors.foreground, fontSize: 15, fontWeight: "800" }}>{o.label}</Text>
+            <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 15, fontWeight: "600" }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -709,9 +703,9 @@ function MiniToggle({ options, value, onChange }: { options: { value: string; la
         <Pressable
           key={o.value}
           onPress={() => onChange(o.value)}
-          style={{ paddingHorizontal: 12, minHeight: 36, justifyContent: "center", backgroundColor: value === o.value ? colors.primary : colors.surface }}
+          style={{ paddingHorizontal: 12, minHeight: 36, justifyContent: "center", backgroundColor: value === o.value ? colors.foreground : colors.background }}
         >
-          <Text style={{ color: value === o.value ? colors.onPrimary : colors.foreground, fontSize: 14, fontWeight: "700" }}>{o.label}</Text>
+          <Text style={{ color: value === o.value ? colors.background : colors.foreground, fontSize: 14, fontWeight: "700" }}>{o.label}</Text>
         </Pressable>
       ))}
     </View>

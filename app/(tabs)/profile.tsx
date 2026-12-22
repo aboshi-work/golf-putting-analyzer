@@ -237,7 +237,7 @@ export default function ProfileScreen() {
                             <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "700" }}>
                               {`${putter.brandName} ${putter.productName}`}
                             </Text>
-                            <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "800" }}>
+                            <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "600" }}>
                               {LABELS.putterRanking[putter.ranking]}
                             </Text>
                           </View>
@@ -357,7 +357,7 @@ export default function ProfileScreen() {
                 })}
               >
                 <IconSymbol name="printer.fill" size={18} color={colors.onPrimary} />
-                <Text style={{ color: colors.onPrimary, fontSize: 15, fontWeight: "800" }}>カードを印刷する</Text>
+                <Text style={{ color: colors.onPrimary, fontSize: 15, fontWeight: "600" }}>カードを印刷する</Text>
               </Pressable>
             </Card>
 
@@ -544,15 +544,15 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
         flexDirection: "row",
         alignItems: "center",
         gap: 4,
-        minHeight: 34,
-        paddingHorizontal: 12,
-        borderRadius: 8,
+        minHeight: 40,
+        paddingHorizontal: 14,
+        borderRadius: 10,
         backgroundColor: colors.primary,
         opacity: pressed ? 0.85 : 1,
       })}
     >
       <IconSymbol name="plus" size={16} color={colors.onPrimary} />
-      <Text style={{ color: colors.onPrimary, fontSize: 13, fontWeight: "800" }}>{label}</Text>
+      <Text style={{ color: colors.onPrimary, fontSize: 13, fontWeight: "600" }}>{label}</Text>
     </Pressable>
   );
 }
@@ -563,7 +563,7 @@ function IconAction({ icon, label, color, onPress }: { icon: "pencil" | "trash.f
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={{ width: 38, height: 38, alignItems: "center", justifyContent: "center", borderRadius: 8 }}
+      style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 8 }}
     >
       <IconSymbol name={icon} size={19} color={color} />
     </Pressable>
@@ -579,8 +579,6 @@ function DangerButton({ icon, label, onPress }: { icon: "trash.fill" | "rectangl
       style={({ pressed }) => ({
         minHeight: 50,
         borderRadius: 14,
-        borderWidth: 1,
-        borderColor: colors.border,
         backgroundColor: colors.surface,
         flexDirection: "row",
         alignItems: "center",

@@ -66,9 +66,9 @@ export default function TabLayout() {
               opacity: pressed ? 0.75 : 1,
             })}
           >
-            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent }} />
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.muted }} />
             <Text style={{ color: colors.muted, fontSize: 12, fontWeight: "700" }}>
-              DEMO（サンプル22R） · 終了
+              デモ表示中・終了する
             </Text>
           </Pressable>
         </View>
@@ -115,7 +115,7 @@ export default function TabLayout() {
           >
             <View style={{ width: 38, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: "center", marginBottom: 8 }} />
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
-              <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "900", letterSpacing: -0.3 }}>
+              <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "700", letterSpacing: -0.3 }}>
                 記録をはじめる
               </Text>
               <Pressable onPress={() => setRecordOpen(false)} accessibilityLabel="閉じる" style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center" }}>
@@ -185,16 +185,15 @@ function FloatingTabBar({ state, navigation, onPressAdd }: BottomTabBarProps & {
           alignItems: "center",
           justifyContent: "center",
           borderRadius: 22,
-          backgroundColor: active ? `${colors.primary}18` : "transparent",
-          transform: [{ scale: pressed ? 0.94 : 1 }],
+                    transform: [{ scale: pressed ? 0.94 : 1 }],
         })}
       >
-        <IconSymbol name={t.icon} size={22} color={active ? colors.primary : colors.muted} />
+        <IconSymbol name={t.icon} size={22} color={active ? colors.foreground : colors.muted} />
         <Text
           style={{
-            color: active ? colors.primary : colors.muted,
-            fontSize: 11,
-            fontWeight: active ? "800" : "600",
+            color: active ? colors.foreground : colors.muted,
+            fontSize: 12,
+            fontWeight: active ? "600" : "600",
             marginTop: 2,
           }}
         >
@@ -228,7 +227,7 @@ function FloatingTabBar({ state, navigation, onPressAdd }: BottomTabBarProps & {
             flexDirection: "row",
             alignItems: "center",
             gap: 4,
-            backgroundColor: isDark ? "rgba(20, 33, 25, 0.92)" : "rgba(255, 255, 255, 0.92)",
+            backgroundColor: isDark ? "rgba(21, 26, 23, 0.9)" : "rgba(255, 255, 255, 0.9)",
             borderWidth: 1,
             borderColor: isDark ? "rgba(255,255,255,0.1)" : "rgba(18,24,20,0.06)",
             ...(Platform.OS === "web" ? ({ backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)" } as object) : {}),
@@ -308,7 +307,7 @@ function SheetAction({
         <IconSymbol name={icon} size={22} color={primary ? colors.onPrimary : colors.primary} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: primary ? colors.onPrimary : colors.foreground, fontSize: 16, fontWeight: "800" }}>{title}</Text>
+        <Text style={{ color: primary ? colors.onPrimary : colors.foreground, fontSize: 16, fontWeight: "600" }}>{title}</Text>
         <Text style={{ color: primary ? colors.onPrimary : colors.muted, opacity: primary ? 0.85 : 1, fontSize: 13, marginTop: 2 }}>
           {subtitle}
         </Text>

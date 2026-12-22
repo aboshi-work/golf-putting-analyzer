@@ -58,11 +58,11 @@ export function GreenMapCard({ points, height, title = "グリーンマップ" }
         accessibilityLabel={`グリーンマップ。1パット${counts.one}回、2パット${counts.two}回、3パット以上${counts.three}回`}
       />
       <View style={{ padding: 14, gap: 10 }}>
-        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+        <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
           {(["one", "two", "three"] as Outcome[]).map((o) => (
             <View key={o} style={{ backgroundColor: "#FFFFFF10", borderRadius: 18 }}>
               <Chip
-                label={`${OUTCOME_LABEL[o]} ${counts[o]}`}
+                label={`${o === "three" ? "3パット〜" : OUTCOME_LABEL[o]} ${counts[o]}`}
                 selected={visible.includes(o)}
                 onPress={() => toggle(o)}
                 dot={OUTCOME_COLOR[o]}

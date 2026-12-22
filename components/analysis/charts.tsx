@@ -15,7 +15,7 @@ import { formatStrokes } from "./ui";
 
 export function useDivergingColors() {
   const scheme = useColorScheme() ?? "light";
-  return scheme === "dark" ? { gain: "#4C93CC", loss: "#C9782A" } : { gain: "#2F78B5", loss: "#D07A22" };
+  return scheme === "dark" ? { gain: "#4C93CC", loss: "#C9782A" } : { gain: "#1F6AA8", loss: "#B25A0B" };
 }
 
 /** チャートの上に出す詳細（タップ／ホバーで更新） */
@@ -57,7 +57,7 @@ export function DivergingBars({ rows, unit = "打", width, digits = 2 }: { rows:
                 {r.label}
               </SvgText>
               <Rect x={x} y={y + 5} width={Math.max(2, w)} height={rowH - 16} rx={4} fill={r.value >= 0 ? pal.gain : pal.loss} />
-              <SvgText x={width} y={y + 17} fill={colors.foreground} fontSize={13} fontWeight="800" textAnchor="end">
+              <SvgText x={width} y={y + 17} fill={colors.foreground} fontSize={13} fontWeight="600" textAnchor="end">
                 {`${formatStrokes(r.value, digits)}`}
               </SvgText>
             </G>
@@ -280,7 +280,7 @@ export function LineHeatmap({
                   borderColor: colors.border,
                 }}
               >
-                <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+                <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "600", fontVariant: ["tabular-nums"] }}>
                   {cell.n > 0 ? formatStrokes(cell.value, 2) : "–"}
                 </Text>
                 <Text style={{ color: colors.muted, fontSize: 12 }}>{cell.n > 0 ? `${cell.n}回` : ""}</Text>

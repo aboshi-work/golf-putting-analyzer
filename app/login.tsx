@@ -124,7 +124,7 @@ export default function LoginScreen() {
         <View style={{ width: "100%", maxWidth: 440, paddingHorizontal: 24, paddingTop: 28 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: STAGE.one }} />
-            <Text style={{ color: STAGE.one, fontSize: 12, fontWeight: "800", letterSpacing: 2 }}>
+            <Text style={{ color: STAGE.one, fontSize: 12, fontWeight: "600", letterSpacing: 2 }}>
               STROKE GAINED PUTTING
             </Text>
           </View>
@@ -132,7 +132,7 @@ export default function LoginScreen() {
             style={{
               color: STAGE.text,
               fontSize: 34,
-              fontWeight: "900",
+              fontWeight: "700",
               letterSpacing: -0.8,
               marginTop: 10,
             }}
@@ -178,9 +178,9 @@ export default function LoginScreen() {
                 justifyContent: "center",
               }}
             >
-              <Text style={{ fontSize: 15, fontWeight: "800", color: "#4285F4" }}>G</Text>
+              <Text style={{ fontSize: 15, fontWeight: "600", color: "#4285F4" }}>G</Text>
             </View>
-            <Text style={{ color: "#121814", fontSize: 16, fontWeight: "800" }}>Googleではじめる</Text>
+            <Text style={{ color: "#121814", fontSize: 16, fontWeight: "600" }}>Googleではじめる</Text>
           </Pressable>
 
           {/* 2. メールでログイン / 新規登録（シートを開く） */}
@@ -203,7 +203,7 @@ export default function LoginScreen() {
               transform: [{ scale: pressed ? 0.98 : 1 }],
             })}
           >
-            <Text style={{ color: STAGE.text, fontSize: 16, fontWeight: "800" }}>
+            <Text style={{ color: STAGE.text, fontSize: 16, fontWeight: "600" }}>
               メールアドレスでログイン / 登録
             </Text>
           </Pressable>
@@ -221,7 +221,7 @@ export default function LoginScreen() {
               opacity: pressed ? 0.7 : 1,
             })}
           >
-            <Text style={{ color: STAGE.one, fontSize: 15, fontWeight: "800" }}>
+            <Text style={{ color: STAGE.one, fontSize: 15, fontWeight: "600" }}>
               まずはデモで体験する（22ラウンド） →
             </Text>
           </Pressable>
@@ -255,7 +255,7 @@ export default function LoginScreen() {
             <View style={{ width: 38, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: "center", marginBottom: 16 }} />
 
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>
-              <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "900", letterSpacing: -0.3 }}>
+              <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "700", letterSpacing: -0.3 }}>
                 {mode === "signin" ? "メールでログイン" : "アカウント作成"}
               </Text>
               <Pressable onPress={() => setSheetOpen(false)} accessibilityLabel="閉じる" style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center" }}>
@@ -287,10 +287,10 @@ export default function LoginScreen() {
                     borderRadius: 9,
                     alignItems: "center",
                     justifyContent: "center",
-                    backgroundColor: mode === m ? colors.primary : "transparent",
+                    backgroundColor: mode === m ? colors.foreground : "transparent",
                   }}
                 >
-                  <Text style={{ fontSize: 14, fontWeight: "800", color: mode === m ? colors.onPrimary : colors.muted }}>
+                  <Text style={{ fontSize: 14, fontWeight: "600", color: mode === m ? colors.background : colors.muted }}>
                     {m === "signin" ? "ログイン" : "新規登録"}
                   </Text>
                 </Pressable>
@@ -363,7 +363,7 @@ export default function LoginScreen() {
               {loading ? (
                 <ActivityIndicator color={colors.onPrimary} />
               ) : (
-                <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "800" }}>
+                <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "600" }}>
                   {mode === "signin" ? "ログイン" : "アカウント作成"}
                 </Text>
               )}

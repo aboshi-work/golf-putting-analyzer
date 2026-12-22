@@ -1,19 +1,18 @@
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
 import { useFocusEffect } from "@react-navigation/native";
 
 import { SERIF_FONT } from "@/constants/theme";
 import { ScreenContainer } from "@/components/screen-container";
+import { RoundRow } from "@/components/round/round-row";
 import { useDivergingColors } from "@/components/analysis/charts";
 import { Chip, formatStrokes } from "@/components/analysis/ui";
-import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
 import { useBaseline } from "@/hooks/use-baseline";
-import { shadowSm } from "@/lib/card-shadow";
 import { BASELINES, holeObservations, roundSgSeries, sgSummary } from "@/lib/putting-stats";
 import { getRoundsWithHoles, getUserProfile, syncPendingHoleSaves } from "@/lib/storage";
-import { LABELS, type Round, countPlayedHoles } from "@/lib/types";
+import { LABELS, type Round } from "@/lib/types";
 
 export default function RoundsScreen() {
   const router = useRouter();
@@ -98,7 +97,7 @@ export default function RoundsScreen() {
         <View style={{ width: contentW, gap: 16, paddingTop: 12 }}>
           {/* ヘッダー */}
           <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
-            <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 28, fontWeight: "900", letterSpacing: -0.5 }}>
+            <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 28, fontWeight: "700", letterSpacing: -0.5 }}>
               ラウンド履歴
             </Text>
             {rounds.length > 0 && (
@@ -109,14 +108,9 @@ export default function RoundsScreen() {
           </View>
 
           {rounds.length === 0 ? (
-            <View style={{ backgroundColor: colors.surface, borderRadius: 16, padding: 32, borderWidth: 1, borderColor: colors.border, alignItems: "center", marginTop: 12 }}>
-              <IconSymbol name="flag.fill" size={40} color={colors.muted} />
-              <Text style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 18, fontWeight: "700", marginTop: 12 }}>
-                ラウンドデータがありません
-              </Text>
-              <Text style={{ color: colors.muted, fontSize: 14, marginTop: 6, textAlign: "center", lineHeight: 21 }}>
-                右上の「記録する」から新しいラウンドを追加できます
-              </Text>
+            <View style={{ paddingVertical: 48, alignItems: "center" }}>
+              <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "700" }}>まだラウンドがありません</Text>
+              <Text style={{ color: colors.muted, fontSize: 16, marginTop: 8, textAlign: "center", lineHeight: 25 }}>下の「＋」から記録を始められます</Text>
             </View>
           ) : (
             <>
@@ -133,123 +127,24 @@ export default function RoundsScreen() {
                 </ScrollView>
               )}
 
-              {/* サマリー帯 */}
               {stats.summary.holes > 0 && (
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "baseline",
-                    justifyContent: "space-between",
-                    paddingVertical: 10,
-                    paddingHorizontal: 14,
-                    borderRadius: 12,
-                    backgroundColor: colors.surface,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    flexWrap: "wrap",
-                    gap: 8,
-                  }}
-                >
-                  <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "600" }}>
-                    {`${filtered.length}ラウンド集計（${BASELINES[baseline].short}比）`}
-                  </Text>
-                  <View style={{ flexDirection: "row", alignItems: "baseline", gap: 14 }}>
-                    <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
-                      {`平均 ${stats.summary.actualPer18.toFixed(1)} パット/R`}
-                    </Text>
-                    <Text
-                      style={{
-                        color: stats.summary.sgPer18 >= 0 ? pal.gain : pal.loss,
-                        fontSize: 15,
-                        fontWeight: "800",
-                        fontVariant: ["tabular-nums"],
-                      }}
-                    >
-                      {`${formatStrokes(stats.summary.sgPer18)} 打/R`}
-                    </Text>
-                  </View>
-                </View>
+                <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 23, fontVariant: ["tabular-nums"] }}>
+                  {`平均 ${stats.summary.actualPer18.toFixed(1)}パット・損得 `}
+                  <Text style={{ color: stats.summary.sgPer18 >= 0 ? pal.gain : pal.loss, fontWeight: "700" }}>{formatStrokes(stats.summary.sgPer18)}</Text>
+                  {`打/ラウンド（${BASELINES[baseline].short}比）`}
+                </Text>
               )}
 
-              {/* スコアブック風の一覧 */}
-              <View style={[{ backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, overflow: "hidden" }, shadowSm]}>
-                {filtered.map((item, idx) => {
-                  const s = stats.bySg.get(item.id);
-                  const played = countPlayedHoles(item);
-                  const d = new Date(`${item.date.split("T")[0]}T00:00:00`);
-                  const meta = [
-                    LABELS.grassType[item.grassType],
-                    item.stimpmeter ? `${item.stimpmeter}ft` : null,
-                    LABELS.weather[item.weather],
-                    item.putterName || null,
-                  ]
-                    .filter(Boolean)
-                    .join("・");
-
-                  return (
-                    <Pressable
-                      key={item.id}
-                      onPress={() => router.push(`/round/${item.id}` as never)}
-                      accessibilityRole="button"
-                      style={({ pressed }) => ({
-                        paddingVertical: 14,
-                        paddingHorizontal: 14,
-                        borderTopWidth: idx === 0 ? 0 : 1,
-                        borderTopColor: colors.border,
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 12,
-                        backgroundColor: pressed ? colors.background : "transparent",
-                      })}
-                    >
-                      <View
-                        style={{
-                          width: 42,
-                          paddingRight: 10,
-                          borderRightWidth: 1,
-                          borderRightColor: colors.border,
-                          alignItems: "center",
-                        }}
-                      >
-                        <Text style={{ color: colors.muted, fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
-                          {`${d.getMonth() + 1}月`}
-                        </Text>
-                        <Text style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 19, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
-                          {d.getDate()}
-                        </Text>
-                      </View>
-
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 16, fontWeight: "700", lineHeight: 22 }}>
-                          {item.courseName}
-                        </Text>
-                        <Text style={{ color: colors.muted, fontSize: 13, marginTop: 3, lineHeight: 18 }}>
-                          {s ? `${s.putts}パット（${s.holes}H）・3パット${s.threePutts}回` : played > 0 ? `${item.totalPutts}パット（${played}H）` : "未入力"}
-                        </Text>
-                        {meta ? (
-                          <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2, lineHeight: 17 }}>
-                            {meta}
-                          </Text>
-                        ) : null}
-                      </View>
-
-                      <View style={{ alignItems: "flex-end", minWidth: 52 }}>
-                        {s ? (
-                          <>
-                            <Text style={{ color: s.sgPer18 >= 0 ? pal.gain : pal.loss, fontSize: 19, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
-                              {formatStrokes(s.sgPer18)}
-                            </Text>
-                            <Text style={{ color: colors.muted, fontSize: 11 }}>打/R</Text>
-                          </>
-                        ) : (
-                          <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "600" }}>
-                            {played > 0 ? `${item.totalPutts}打` : "未入力"}
-                          </Text>
-                        )}
-                      </View>
-                    </Pressable>
-                  );
-                })}
+              <View style={{ borderTopWidth: 1, borderTopColor: colors.border }}>
+                {filtered.map((item) => (
+                  <RoundRow
+                    key={item.id}
+                    round={item}
+                    sg={stats.bySg.get(item.id)}
+                    meta={[LABELS.weather[item.weather], LABELS.grassType[item.grassType], item.stimpmeter ? `${item.stimpmeter}ft` : null, item.putterName || null].filter(Boolean).join("・")}
+                    onPress={() => router.push(`/round/${item.id}` as never)}
+                  />
+                ))}
               </View>
             </>
           )}

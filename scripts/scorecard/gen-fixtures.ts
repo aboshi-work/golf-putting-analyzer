@@ -90,6 +90,14 @@ const CASES: Case[] = [
     viewport: { width: 1500, height: 1100 },
     shade: true,
   },
+  {
+    // 奥に傾けた写真。左上の■でなく隣の向きキーを角と取り違え、IN を OUT と読んでいた（2026-12-22 に修正）
+    name: "card-v4-in-tilt",
+    side: "in",
+    fill: { ...IN_FILL, ink: "pen", markStyles: { "0.p1.ud": "circle", "2.p2.lr": "circle", "5.puttFor": "circle", "8.p1.miss": "circle" } },
+    transform: "perspective(1500px) rotateX(14deg) rotateY(5deg) scale(0.8)",
+    viewport: { width: 1100, height: 1467 },
+  },
 ];
 
 // 悪条件の写真（精度の実力を測るため。単体テストでは使わず eval-ocr で測る）

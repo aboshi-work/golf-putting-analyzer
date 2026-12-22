@@ -121,26 +121,22 @@ export default function RoundDetailScreen() {
             <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 26, fontWeight: "700", letterSpacing: 0.2 }}>
               {round.courseName}
             </Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 8 }}>
-              {chips.map((c) => (
-                <View key={c} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: `${colors.primary}14` }}>
-                  <Text style={{ color: colors.foreground, fontSize: 13, fontWeight: "700" }}>{c}</Text>
-                </View>
-              ))}
+            <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 23, marginTop: 4 }}>{chips.join("・")}</Text>
+            <View style={{ flexDirection: "row" }}>
               <Pressable
                 onPress={() => router.push(`/new-round?edit=${round.id}` as never)}
                 accessibilityRole="button"
                 accessibilityLabel="天気・グリーン・パターなどのラウンド情報を編集"
-                style={{ minHeight: 36, paddingHorizontal: 10, justifyContent: "center" }}
+                style={{ minHeight: 44, justifyContent: "center" }}
               >
-                <Text style={{ color: colors.primary, fontSize: 14, fontWeight: "800" }}>情報を編集</Text>
+                <Text style={{ color: colors.primary, fontSize: 14, fontWeight: "600" }}>情報を編集</Text>
               </Pressable>
             </View>
           </View>
 
           {empty ? (
             <View style={[{ backgroundColor: colors.surface, borderRadius: 22, padding: 20, borderWidth: 1, borderColor: colors.border, gap: 12 }, shadowSm]}>
-              <Text style={{ color: colors.foreground, fontSize: 18, fontWeight: "900" }}>ホールの記録を入れましょう</Text>
+              <Text style={{ color: colors.foreground, fontSize: 18, fontWeight: "700" }}>ホールの記録を入れましょう</Text>
               <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 22 }}>
                 OUT カードと IN カードを開いて1枚ずつ撮影すると、18ホールをまとめて読み取ります。
               </Text>
@@ -149,19 +145,19 @@ export default function RoundDetailScreen() {
             </View>
           ) : (
             <>
-              <View style={{ backgroundColor: "#10271A", borderRadius: 24, padding: 20 }}>
-                <Text style={{ color: "#B9C7BC", fontSize: 14, fontWeight: "700" }}>{`${BASELINES[baseline].label}と比べて（${view.played}H）`}</Text>
-                <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, marginTop: 4 }}>
-                  <Text style={{ color: "#F3EFE4", fontSize: 44, fontWeight: "900", fontVariant: ["tabular-nums"] }}>{formatStrokes(view.sg.sgPer18)}</Text>
-                  <Text style={{ color: "#F3EFE4", fontSize: 16, fontWeight: "700" }}>打 / 18H換算</Text>
+              <View>
+                <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "600" }}>{`${BASELINES[baseline].label}と比べて（${view.played}H）`}</Text>
+                <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
+                  <Text style={{ color: view.sg.sgPer18 >= 0 ? pal.gain : pal.loss, fontSize: 68, lineHeight: 80, fontWeight: "700", letterSpacing: -2.5, fontVariant: ["tabular-nums"] }}>{formatStrokes(view.sg.sgPer18)}</Text>
+                  <Text style={{ color: colors.foreground, fontSize: 17, fontWeight: "600" }}>打 / 18H換算</Text>
                 </View>
-                <View style={{ flexDirection: "row", marginTop: 14, gap: 8 }}>
+                <View style={{ flexDirection: "row", marginTop: 12 }}>
                   <Mini label="パット" value={`${view.putts}`} />
                   <Mini label="期待値" value={((view.sg.expectedPer18 * view.played) / 18).toFixed(1)} />
                   <Mini label="1パット" value={`${view.one}`} />
                   <Mini label="3パット" value={`${view.three}`} color={view.three > 0 ? pal.loss : undefined} />
                 </View>
-                <Text style={{ color: "#B9C7BC", fontSize: 13, marginTop: 10, lineHeight: 19 }}>
+                <Text style={{ color: colors.muted, fontSize: 13, marginTop: 10, lineHeight: 20 }}>
                   期待値＝同じ1st パットの距離から{BASELINES[baseline].short}が打った場合のパット数
                 </Text>
               </View>
@@ -227,10 +223,11 @@ function Header({ onBack, title }: { onBack: () => void; title: string }) {
 }
 
 function Mini({ label, value, color }: { label: string; value: string; color?: string }) {
+  const colors = useColors();
   return (
-    <View style={{ flex: 1, backgroundColor: "#FFFFFF10", borderRadius: 12, paddingVertical: 8, alignItems: "center" }}>
-      <Text style={{ color: color ?? "#F3EFE4", fontSize: 20, fontWeight: "900", fontVariant: ["tabular-nums"] }}>{value}</Text>
-      <Text style={{ color: "#B9C7BC", fontSize: 12, fontWeight: "700" }}>{label}</Text>
+    <View style={{ flex: 1 }}>
+      <Text style={{ color: colors.muted, fontSize: 14 }}>{label}</Text>
+      <Text style={{ color: color ?? colors.foreground, fontSize: 26, fontWeight: "700", letterSpacing: -0.5, fontVariant: ["tabular-nums"] }}>{value}</Text>
     </View>
   );
 }
@@ -255,7 +252,7 @@ function BigButton({ icon, label, onPress, primary }: { icon: "camera.fill" | "p
       })}
     >
       <IconSymbol name={icon} size={22} color={primary ? colors.onPrimary : colors.primary} />
-      <Text style={{ color: primary ? colors.onPrimary : colors.foreground, fontSize: 17, fontWeight: "800" }}>{label}</Text>
+      <Text style={{ color: primary ? colors.onPrimary : colors.foreground, fontSize: 17, fontWeight: "600" }}>{label}</Text>
     </Pressable>
   );
 }
@@ -267,12 +264,12 @@ function SmallButton({ icon, label, onPress }: { icon: "camera.fill" | "pencil";
       onPress={onPress}
       accessibilityRole="button"
       style={({ pressed }) => [
-        { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, opacity: pressed ? 0.85 : 1 },
+        { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, borderRadius: 14, backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 },
         shadowSm,
       ]}
     >
       <IconSymbol name={icon} size={20} color={colors.primary} />
-      <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "800" }}>{label}</Text>
+      <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "600" }}>{label}</Text>
     </Pressable>
   );
 }
