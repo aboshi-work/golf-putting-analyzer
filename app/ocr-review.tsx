@@ -187,7 +187,7 @@ export default function OcrReviewScreen() {
     return (
       <ScreenContainer className="p-6 items-center justify-center">
         <Text style={{ color: colors.foreground, fontSize: 17, fontWeight: "600" }}>確認する読み取り結果がありません</Text>
-        <Pressable onPress={() => router.replace("/scan-card" as never)} style={{ marginTop: 14, minHeight: 48, paddingHorizontal: 20, borderRadius: 14, backgroundColor: colors.primary, justifyContent: "center" }}>
+        <Pressable onPress={() => router.replace("/scan-card" as never)} style={{ marginTop: 14, minHeight: 48, paddingHorizontal: 20, borderRadius: 6, backgroundColor: colors.primary, justifyContent: "center" }}>
           <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "600" }}>カードを撮影する</Text>
         </Pressable>
       </ScreenContainer>
@@ -200,11 +200,11 @@ export default function OcrReviewScreen() {
         <Pressable onPress={() => router.back()} accessibilityLabel="戻る" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
           <IconSymbol name="arrow.left" size={24} color={colors.foreground} />
         </Pressable>
-        <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 19, fontWeight: "700", flex: 1 }}>読み取り結果の確認</Text>
+        <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 19, fontWeight: "600", flex: 1 }}>読み取り結果の確認</Text>
       </View>
       <ScrollView ref={scrollRef} contentContainerStyle={{ alignItems: "center", paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
         <View style={{ width: contentW, gap: 14, paddingTop: 6 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 14, borderRadius: 16, backgroundColor: issueCount ? `${colors.warning}1A` : `${colors.success}1A` }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 14, borderRadius: 6, backgroundColor: issueCount ? `${colors.warning}1A` : `${colors.success}1A` }}>
             <IconSymbol name={issueCount ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"} size={22} color={issueCount ? colors.warning : colors.success} />
             <Text style={{ color: colors.foreground, fontSize: 15, flex: 1, lineHeight: 21 }}>
               {issueCount
@@ -215,7 +215,7 @@ export default function OcrReviewScreen() {
 
           {!session.roundId && (
             <View style={{ paddingVertical: 8, gap: 10 }}>
-              <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "700" }}>新しいラウンドとして保存</Text>
+              <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "600" }}>新しいラウンドとして保存</Text>
               <LabeledInput label="日付" value={date} onChange={setDate} placeholder="YYYY-MM-DD" />
               <LabeledInput label="コース" value={course} onChange={setCourse} placeholder="コース名" />
               <Text style={{ color: colors.muted, fontSize: 13 }}>天気・グリーンの速さ・パターは、保存のあとに続けて入れられます（飛ばしても可）。</Text>
@@ -227,7 +227,7 @@ export default function OcrReviewScreen() {
             return (
               <View key={key} onLayout={(e) => (sideY.current[key] = e.nativeEvent.layout.y)}>
                 <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 52, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-                  <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "700" }}>{s.side === "out" ? "OUT（1〜9番）" : "IN（10〜18番）"}</Text>
+                  <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "600" }}>{s.side === "out" ? "OUT（1〜9番）" : "IN（10〜18番）"}</Text>
                   {(s.preview || s.previewUri) && (
                     <Pressable onPress={() => setShowImage((v) => ({ ...v, [key]: !v[key] }))} style={{ minHeight: 44, justifyContent: "center" }}>
                       <Text style={{ color: colors.primary, fontSize: 15, fontWeight: "600" }}>{showImage[key] ? "画像を閉じる" : "カードの画像を見る"}</Text>
@@ -235,14 +235,14 @@ export default function OcrReviewScreen() {
                   )}
                 </View>
                 {s.verified === false && (
-                  <Text style={{ color: colors.foreground, fontSize: 15, lineHeight: 23, padding: 12, borderRadius: 10, backgroundColor: `${colors.warning}1F` }}>
+                  <Text style={{ color: colors.foreground, fontSize: 15, lineHeight: 23, padding: 12, borderRadius: 6, backgroundColor: `${colors.warning}1F` }}>
                     AI が混み合っていて、2回目の読み合わせができませんでした。このカードは数字をすべて写真と見比べてください。
                   </Text>
                 )}
                 {showImage[key] && (s.preview || s.previewUri) && (
                   <Image
                     source={{ uri: s.previewUri ?? `data:image/jpeg;base64,${s.preview}` }}
-                    style={{ width: contentW, height: contentW / CARD_ASPECT, borderRadius: 12, backgroundColor: colors.surface }}
+                    style={{ width: contentW, height: contentW / CARD_ASPECT, borderRadius: 6, backgroundColor: colors.surface }}
                     resizeMode="contain"
                     accessibilityLabel="補正済みのカード画像"
                   />
@@ -266,7 +266,7 @@ export default function OcrReviewScreen() {
                         accessibilityLabel={`${holeNumberFor(s.side, i)}番ホール${hasIssue ? "、要確認あり" : ""}`}
                         style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 10, paddingHorizontal: 6, minHeight: 64 }}
                       >
-                        <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "700", width: 34, textAlign: "center" }}>{`${holeNumberFor(s.side, i)}`}</Text>
+                        <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "600", width: 34, textAlign: "center" }}>{`${holeNumberFor(s.side, i)}`}</Text>
                         <CardRowView row={row} flags={flags} />
                         {hasIssue && <IconSymbol name="exclamationmark.triangle.fill" size={18} color={colors.warning} />}
                         <IconSymbol name="chevron.down" size={20} color={colors.muted} style={{ transform: [{ rotate: expanded ? "180deg" : "0deg" }] }} />
@@ -298,13 +298,13 @@ export default function OcrReviewScreen() {
         {issueRows.length > 0 && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <IconSymbol name="exclamationmark.triangle.fill" size={18} color={colors.warning} />
-            <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "600", flex: 1 }}>{`要確認 あと ${issueRows.length} ホール`}</Text>
+            <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "400", flex: 1 }}>{`要確認 あと ${issueRows.length} ホール`}</Text>
             <Pressable
               onPress={goNextIssue}
               accessibilityRole="button"
-              style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 12, justifyContent: "center", backgroundColor: colors.warning }}
+              style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 6, justifyContent: "center", backgroundColor: colors.warning }}
             >
-              <Text style={{ color: "#1A1A1A", fontSize: 15, fontWeight: "700" }}>次の要確認へ</Text>
+              <Text style={{ color: "#1A1A1A", fontSize: 15, fontWeight: "600" }}>次の要確認へ</Text>
             </Pressable>
           </View>
         )}
@@ -312,9 +312,9 @@ export default function OcrReviewScreen() {
           onPress={() => void save()}
           disabled={saving}
           accessibilityRole="button"
-          style={{ minHeight: 54, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary, opacity: saving ? 0.6 : 1 }}
+          style={{ minHeight: 54, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary, opacity: saving ? 0.6 : 1 }}
         >
-          <Text style={{ color: colors.onPrimary, fontSize: 17, fontWeight: "700" }}>{saving ? "保存中…" : `${holes.length}ホールを保存`}</Text>
+          <Text style={{ color: colors.onPrimary, fontSize: 17, fontWeight: "600" }}>{saving ? "保存中…" : `${holes.length}ホールを保存`}</Text>
         </Pressable>
       </View>
     </ScreenContainer>
@@ -325,13 +325,13 @@ function LabeledInput({ label, value, onChange, placeholder }: { label: string; 
   const colors = useColors();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-      <Text style={{ color: colors.muted, fontSize: 15, fontWeight: "700", width: 56 }}>{label}</Text>
+      <Text style={{ color: colors.muted, fontSize: 15, fontWeight: "400", width: 56 }}>{label}</Text>
       <TextInput
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
         placeholderTextColor={colors.muted}
-        style={{ flex: 1, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontSize: 16, color: colors.foreground, backgroundColor: colors.background }}
+        style={{ flex: 1, minHeight: 46, borderRadius: 6, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontSize: 16, color: colors.foreground, backgroundColor: colors.background }}
       />
     </View>
   );
@@ -400,9 +400,9 @@ function RowEditor({
         <Pressable
           onPress={onAccept}
           accessibilityRole="button"
-          style={{ minHeight: 48, borderRadius: 12, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.success, alignItems: "center", justifyContent: "center" }}
+          style={{ minHeight: 48, borderRadius: 6, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.success, alignItems: "center", justifyContent: "center" }}
         >
-          <Text style={{ color: colors.success, fontSize: 15, fontWeight: "700" }}>画像と同じなので、このままでOK</Text>
+          <Text style={{ color: colors.success, fontSize: 15, fontWeight: "600" }}>画像と同じなので、このままでOK</Text>
         </Pressable>
       )}
       <Line label="何のパット" flagged={flagged("puttFor")}>
@@ -413,7 +413,7 @@ function RowEditor({
       </Line>
       {(["p1", "p2", "p3"] as const).map((k, idx) => (
         <View key={k} style={{ gap: 8, paddingTop: 4 }}>
-          <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "700" }}>{["1st", "2nd", "3rd"][idx]}</Text>
+          <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "400" }}>{["1st", "2nd", "3rd"][idx]}</Text>
           <Line label="距離 m" flagged={flagged(`${k}.meters`)}>
             <NumberBox
               value={row[k].meters}
@@ -445,8 +445,8 @@ function RowEditor({
 function Line({ label, flagged, children }: { label: string; flagged: boolean; children: React.ReactNode }) {
   const colors = useColors();
   return (
-    <View style={{ gap: 6, padding: flagged ? 8 : 0, borderRadius: 10, backgroundColor: flagged ? `${colors.warning}22` : "transparent" }}>
-      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "600" }}>{flagged ? `${label}（要確認）` : label}</Text>
+    <View style={{ gap: 6, padding: flagged ? 8 : 0, borderRadius: 6, backgroundColor: flagged ? `${colors.warning}22` : "transparent" }}>
+      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400" }}>{flagged ? `${label}（要確認）` : label}</Text>
       {children}
     </View>
   );
@@ -464,9 +464,9 @@ function Pick<T extends string>({ options, labels, value, onChange }: { options:
             onPress={() => onChange(active ? null : o)}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
-            style={{ flexGrow: 1, minWidth: 40, minHeight: 42, paddingHorizontal: 8, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: active ? colors.foreground : colors.surface }}
+            style={{ flexGrow: 1, minWidth: 40, minHeight: 42, paddingHorizontal: 8, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: active ? colors.foreground : colors.surface }}
           >
-            <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 15, fontWeight: "600" }}>{labels?.[o] ?? o}</Text>
+            <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 15, fontWeight: active ? "600" : "400" }}>{labels?.[o] ?? o}</Text>
           </Pressable>
         );
       })}
@@ -490,7 +490,7 @@ function NumberBox({ value, decimals, onChange }: { value: number | null; decima
       inputMode="decimal"
       placeholder="空欄"
       placeholderTextColor={colors.muted}
-      style={{ width: 120, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontSize: 18, fontWeight: "600", color: colors.foreground, backgroundColor: colors.background }}
+      style={{ width: 120, minHeight: 44, borderRadius: 6, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, fontSize: 18, fontWeight: "600", color: colors.foreground, backgroundColor: colors.background }}
     />
   );
 }

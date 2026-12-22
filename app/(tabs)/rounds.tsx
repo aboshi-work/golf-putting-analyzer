@@ -19,7 +19,7 @@ export default function RoundsScreen() {
   const colors = useColors();
   const pal = useDivergingColors();
   const { width: rawScreenW } = useWindowDimensions();
-  const contentW = Math.min(rawScreenW > 0 ? rawScreenW : 390, 760) - 32;
+  const contentW = Math.min(rawScreenW > 0 ? rawScreenW : 390, 760) - 48;
 
   const [rounds, setRounds] = useState<Round[]>([]);
   const [handicap, setHandicap] = useState<number | null>(null);
@@ -90,18 +90,18 @@ export default function RoundsScreen() {
   return (
     <ScreenContainer>
       <ScrollView
-        contentContainerStyle={{ alignItems: "center", paddingBottom: 112 }}
+        contentContainerStyle={{ alignItems: "center", paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
       >
         <View style={{ width: contentW, gap: 16, paddingTop: 12 }}>
           {/* ヘッダー */}
           <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
-            <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 28, fontWeight: "700", letterSpacing: -0.5 }}>
+            <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 28, fontWeight: "600", letterSpacing: -0.5 }}>
               ラウンド履歴
             </Text>
             {rounds.length > 0 && (
-              <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+              <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "400", fontVariant: ["tabular-nums"] }}>
                 {`${filtered.length}ラウンド`}
               </Text>
             )}
@@ -109,8 +109,8 @@ export default function RoundsScreen() {
 
           {rounds.length === 0 ? (
             <View style={{ paddingVertical: 48, alignItems: "center" }}>
-              <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "700" }}>まだラウンドがありません</Text>
-              <Text style={{ color: colors.muted, fontSize: 16, marginTop: 8, textAlign: "center", lineHeight: 25 }}>下の「＋」から記録を始められます</Text>
+              <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "600" }}>まだラウンドがありません</Text>
+              <Text style={{ color: colors.muted, fontSize: 16, marginTop: 8, textAlign: "center", lineHeight: 25 }}>下の「撮影」から記録を始められます</Text>
             </View>
           ) : (
             <>
@@ -130,7 +130,7 @@ export default function RoundsScreen() {
               {stats.summary.holes > 0 && (
                 <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 23, fontVariant: ["tabular-nums"] }}>
                   {`平均 ${stats.summary.actualPer18.toFixed(1)}パット・損得 `}
-                  <Text style={{ color: stats.summary.sgPer18 >= 0 ? pal.gain : pal.loss, fontWeight: "700" }}>{formatStrokes(stats.summary.sgPer18)}</Text>
+                  <Text style={{ color: stats.summary.sgPer18 >= 0 ? pal.gain : pal.loss, fontWeight: "600" }}>{formatStrokes(stats.summary.sgPer18)}</Text>
                   {`打/ラウンド（${BASELINES[baseline].short}比）`}
                 </Text>
               )}

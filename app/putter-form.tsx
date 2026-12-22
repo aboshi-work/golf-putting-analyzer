@@ -114,7 +114,7 @@ export default function PutterFormScreen() {
             <Pressable onPress={() => router.back()} accessibilityLabel="戻る" style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", marginLeft: -8 }}>
               <IconSymbol name="arrow.left" size={24} color={colors.foreground} />
             </Pressable>
-            <Text style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 19, fontWeight: "700" }}>
+            <Text style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 19, fontWeight: "600" }}>
               {isEditing ? "パター編集" : "パター登録"}
             </Text>
             <Pressable
@@ -174,14 +174,14 @@ export default function PutterFormScreen() {
                       style={{
                         minHeight: 42,
                         paddingHorizontal: 16,
-                        borderRadius: 10,
+                        borderRadius: 6,
                         borderWidth: 1,
                         borderColor: active ? colors.foreground : colors.border,
                         backgroundColor: active ? colors.foreground : colors.background,
                         justifyContent: "center",
                       }}
                     >
-                      <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 15, fontWeight: "700" }}>
+                      <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 15, fontWeight: active ? "600" : "400" }}>
                         {LABELS.putterRanking[r]}
                       </Text>
                     </Pressable>
@@ -214,7 +214,7 @@ function LabeledField({
   const colors = useColors();
   return (
     <View>
-      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "600", marginBottom: 6 }}>{label}</Text>
+      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400", marginBottom: 6 }}>{label}</Text>
       <TextInput
         value={value}
         onChangeText={onChangeText}
@@ -225,7 +225,7 @@ function LabeledField({
         returnKeyType="done"
         style={{
           minHeight: 46,
-          borderRadius: 10,
+          borderRadius: 6,
           borderWidth: 1,
           borderColor: colors.border,
           backgroundColor: colors.background,

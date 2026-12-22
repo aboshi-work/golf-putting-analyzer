@@ -5,6 +5,8 @@
 export {
   Colors,
   Fonts,
+  NUM_LIGHT,
+  NUM_THIN,
   SERIF_FONT,
   SchemeColors,
   ThemeColors,

@@ -7,9 +7,8 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View, useWind
 import { useFocusEffect } from "@react-navigation/native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
-import { SERIF_FONT } from "@/constants/theme";
+import { NUM_THIN, SERIF_FONT } from "@/constants/theme";
 import { ScreenContainer } from "@/components/screen-container";
-import { useDivergingColors } from "@/components/analysis/charts";
 import { Segmented, formatStrokes } from "@/components/analysis/ui";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
@@ -56,10 +55,12 @@ const LR_KEYS = ["straight", "left", "right"] as const;
 const UD_LABEL = { flat: "平ら", uphill: "上り", downhill: "下り" } as const;
 const LR_LABEL = { straight: "まっすぐ", left: "左へ", right: "右へ" } as const;
 
+/** 紙に印刷するので、暗い表示でも明るい表示の色を使う */
+const pal = { gain: "#0E4A34", loss: "#111613" };
+
 export default function ReportScreen() {
   const router = useRouter();
   const colors = useColors();
-  const pal = useDivergingColors();
   const { period: initPeriod, baseline: initBaseline } = useLocalSearchParams<{ period?: string; baseline?: string }>();
   const { width: rawScreenW } = useWindowDimensions();
   const screenW = rawScreenW > 0 ? rawScreenW : 390;
@@ -148,9 +149,9 @@ export default function ReportScreen() {
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <Pressable onPress={() => router.back()} accessibilityLabel="戻る" style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 38 }}>
               <IconSymbol name="arrow.left" size={22} color={colors.foreground} />
-              <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "700" }}>戻る</Text>
+              <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "400" }}>戻る</Text>
             </Pressable>
-            <Text style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 18, fontWeight: "700" }}>1枚診断レポート</Text>
+            <Text style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 18, fontWeight: "600" }}>1枚診断レポート</Text>
             {Platform.OS === "web" ? (
               <Pressable
                 onPress={() => window.print()}
@@ -161,7 +162,7 @@ export default function ReportScreen() {
                   gap: 6,
                   minHeight: 38,
                   paddingHorizontal: 14,
-                  borderRadius: 9,
+                  borderRadius: 6,
                   backgroundColor: colors.primary,
                 }}
               >
@@ -183,48 +184,46 @@ export default function ReportScreen() {
             width: "100%",
             maxWidth: 760,
             backgroundColor: "#FFFFFF",
-            borderRadius: 12,
             borderWidth: 1,
-            borderColor: "#D8D2C6",
+            borderColor: "#E0E4E1",
             padding: isWide ? 28 : 18,
             gap: 18,
           }}
         >
           {/* タイトル帯 */}
-          <View style={{ borderBottomWidth: 2, borderBottomColor: "#184228", paddingBottom: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 8 }}>
+          <View style={{ borderBottomWidth: 2, borderBottomColor: "#0E4A34", paddingBottom: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 8 }}>
             <View>
-              <Text style={{ color: "#9E7418", fontSize: 11, fontWeight: "600", letterSpacing: 1.2 }}>STROKE GAINED PUTTING REPORT</Text>
-              <Text style={{ color: "#171C18", fontFamily: SERIF_FONT, fontSize: 24, fontWeight: "700", marginTop: 2 }}>
+              <Text style={{ color: "#111613", fontFamily: SERIF_FONT, fontSize: 24, fontWeight: "600", marginTop: 2 }}>
                 パッティング診断レポート
               </Text>
             </View>
             <View style={{ alignItems: isWide ? "flex-end" : "flex-start" }}>
-              <Text style={{ color: "#171C18", fontSize: 15, fontWeight: "600" }}>
+              <Text style={{ color: "#111613", fontSize: 15, fontWeight: "600" }}>
                 {`${profile?.name || "プレイヤー"}${profile?.handicap != null ? `（HC ${profile.handicap}）` : ""}`}
               </Text>
-              <Text style={{ color: "#5E5A52", fontSize: 12, marginTop: 2 }}>
+              <Text style={{ color: "#5F6862", fontSize: 12, marginTop: 2 }}>
                 {`対象: ${data.dateRange}（${data.scoped.length}R / ${data.sg.holes}H）${isWide ? "・" : "\n"}作成: ${issued}`}
               </Text>
             </View>
           </View>
 
           {data.sg.holes === 0 ? (
-            <Text style={{ color: "#5E5A52", fontSize: 15, paddingVertical: 24, textAlign: "center" }}>
+            <Text style={{ color: "#5F6862", fontSize: 15, paddingVertical: 24, textAlign: "center" }}>
               選択した期間に分析できるラウンドデータがありません。
             </Text>
           ) : (
             <>
               {/* 1. 総合評価 */}
-              <View style={{ flexDirection: isWide ? "row" : "column", gap: 14, backgroundColor: "#F6F4EE", borderRadius: 10, padding: 16, borderWidth: 1, borderColor: "#E4DEC9" }}>
+              <View style={{ flexDirection: isWide ? "row" : "column", gap: 14, backgroundColor: "#FFFFFF", borderRadius: 6, paddingBottom: 6 }}>
                 <View style={{ flex: 1.1 }}>
-                  <Text style={{ color: "#5E5A52", fontSize: 12, fontWeight: "700" }}>{`総合損得（${base.label}比）`}</Text>
+                  <Text style={{ color: "#5F6862", fontSize: 12, fontWeight: "600" }}>{`総合損得（${base.label}比）`}</Text>
                   <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6, marginTop: 4 }}>
-                    <Text style={{ color: data.sg.sgPer18 >= 0 ? "#2F78B5" : "#C96A14", fontSize: 38, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                    <Text style={{ color: data.sg.sgPer18 >= 0 ? "#0E4A34" : "#111613", fontSize: 60, lineHeight: 68, letterSpacing: -3, ...NUM_THIN }}>
                       {formatStrokes(data.sg.sgPer18)}
                     </Text>
-                    <Text style={{ color: "#171C18", fontSize: 14, fontWeight: "700" }}>打 / 18H</Text>
+                    <Text style={{ color: "#111613", fontSize: 14, fontWeight: "600" }}>打 / 18H</Text>
                   </View>
-                  <Text style={{ color: "#3A3E3B", fontSize: 13, marginTop: 4 }}>
+                  <Text style={{ color: "#111613", fontSize: 13, marginTop: 4 }}>
                     {`実際 ${data.sg.actualPer18.toFixed(1)} ＝ 距離の難しさ ${data.sg.expectedPer18.toFixed(1)} ${data.sg.sgPer18 <= 0 ? "+" : "−"} 腕前 ${Math.abs(data.sg.sgPer18).toFixed(1)}`}
                   </Text>
                 </View>
@@ -241,7 +240,7 @@ export default function ReportScreen() {
               <View style={{ gap: 8 }}>
                 <ReportHeading title="練習の優先順位（スコアが一番縮む順）" />
                 {data.priorities.length === 0 ? (
-                  <Text style={{ color: "#5E5A52", fontSize: 13 }}>目立って失っている分野はありません。</Text>
+                  <Text style={{ color: "#5F6862", fontSize: 13 }}>目立って失っている分野はありません。</Text>
                 ) : (
                   <View style={{ gap: 8 }}>
                     {data.priorities.map((p, i) => (
@@ -250,23 +249,21 @@ export default function ReportScreen() {
                         style={{
                           flexDirection: "row",
                           gap: 10,
-                          padding: 10,
-                          borderRadius: 8,
-                          borderWidth: 1,
-                          borderColor: "#E4DFD3",
-                          backgroundColor: "#FCFBF8",
+                          paddingVertical: 10,
+                          borderTopWidth: 1,
+                          borderTopColor: "#E0E4E1",
                         }}
                       >
-                        <Text style={{ color: "#9E7418", fontFamily: SERIF_FONT, fontSize: 20, fontWeight: "700", width: 20, textAlign: "center" }}>
+                        <Text style={{ color: "#5F6862", fontFamily: SERIF_FONT, fontSize: 20, fontWeight: "600", width: 20, textAlign: "center" }}>
                           {i + 1}
                         </Text>
                         <View style={{ flex: 1 }}>
                           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-                            <Text style={{ color: "#171C18", fontFamily: SERIF_FONT, fontSize: 15, fontWeight: "700" }}>{p.title}</Text>
-                            <Text style={{ color: "#C96A14", fontSize: 13, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{`${p.strokesPer18.toFixed(1)}打/R`}</Text>
+                            <Text style={{ color: "#111613", fontFamily: SERIF_FONT, fontSize: 15, fontWeight: "600" }}>{p.title}</Text>
+                            <Text style={{ color: "#111613", fontSize: 13, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{`${p.strokesPer18.toFixed(1)}打/R`}</Text>
                           </View>
-                          <Text style={{ color: "#5E5A52", fontSize: 12, marginTop: 2 }}>{p.evidence}</Text>
-                          <Text style={{ color: "#184228", fontSize: 12, fontWeight: "700", marginTop: 4 }}>{`練習：${p.drill}`}</Text>
+                          <Text style={{ color: "#5F6862", fontSize: 12, marginTop: 2 }}>{p.evidence}</Text>
+                          <Text style={{ color: "#0E4A34", fontSize: 12, fontWeight: "600", marginTop: 4 }}>{`練習：${p.drill}`}</Text>
                         </View>
                       </View>
                     ))}
@@ -279,7 +276,7 @@ export default function ReportScreen() {
                 {/* 距離帯別 */}
                 <View style={{ flex: 1, gap: 6 }}>
                   <ReportHeading title={`距離別の損得（${base.short}比）`} />
-                  <View style={{ borderWidth: 1, borderColor: "#E4DFD3", borderRadius: 8, overflow: "hidden" }}>
+                  <View style={{ borderTopWidth: 1, borderTopColor: "#E0E4E1" }}>
                     {data.sg.byBand.map((b, idx) => (
                       <View
                         key={b.band.key}
@@ -290,11 +287,11 @@ export default function ReportScreen() {
                           paddingVertical: 7,
                           paddingHorizontal: 10,
                           borderTopWidth: idx === 0 ? 0 : 1,
-                          borderTopColor: "#ECE8DE",
+                          borderTopColor: "#E0E4E1",
                         }}
                       >
-                        <Text style={{ color: "#171C18", fontSize: 13, fontWeight: "700", flex: 1 }}>{b.band.label}</Text>
-                        <Text style={{ color: "#5E5A52", fontSize: 12, width: 52, textAlign: "right", fontVariant: ["tabular-nums"] }}>{`${b.putts}打`}</Text>
+                        <Text style={{ color: "#111613", fontSize: 13, fontWeight: "600", flex: 1 }}>{b.band.label}</Text>
+                        <Text style={{ color: "#5F6862", fontSize: 12, width: 52, textAlign: "right", fontVariant: ["tabular-nums"] }}>{`${b.putts}打`}</Text>
                         <Text
                           style={{
                             color: b.sgPer18 >= 0 ? pal.gain : pal.loss,
@@ -311,7 +308,7 @@ export default function ReportScreen() {
                     ))}
                   </View>
                   {data.lag.attempts > 0 && (
-                    <Text style={{ color: "#5E5A52", fontSize: 12, marginTop: 4, lineHeight: 18 }}>
+                    <Text style={{ color: "#5F6862", fontSize: 12, marginTop: 4, lineHeight: 18 }}>
                       {`ロングパット（6m以上・${data.lag.attempts}回）：平均残り ${data.lag.avgLeave.toFixed(1)}m / 1m以内 ${data.lag.within1m.toFixed(0)}% / 3パット ${data.lag.threePuttRate.toFixed(0)}%${data.lag.shortRate != null ? ` / ショート率 ${data.lag.shortRate.toFixed(0)}%` : ""}`}
                     </Text>
                   )}
@@ -320,18 +317,18 @@ export default function ReportScreen() {
                 {/* ライン別3×3 */}
                 <View style={{ flex: 1, gap: 6 }}>
                   <ReportHeading title="ライン別の損得（7m以内・1打あたり）" />
-                  <View style={{ borderWidth: 1, borderColor: "#E4DFD3", borderRadius: 8, overflow: "hidden" }}>
-                    <View style={{ flexDirection: "row", backgroundColor: "#F6F4EE", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: "#E4DFD3" }}>
-                      <Text style={{ width: 46, fontSize: 11, color: "#5E5A52", textAlign: "center" }} />
+                  <View style={{ borderTopWidth: 1, borderTopColor: "#E0E4E1" }}>
+                    <View style={{ flexDirection: "row", backgroundColor: "#FFFFFF", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: "#E0E4E1" }}>
+                      <Text style={{ width: 46, fontSize: 11, color: "#5F6862", textAlign: "center" }} />
                       {LR_KEYS.map((l) => (
-                        <Text key={l} style={{ flex: 1, fontSize: 12, fontWeight: "700", color: "#5E5A52", textAlign: "center" }}>
+                        <Text key={l} style={{ flex: 1, fontSize: 12, fontWeight: "600", color: "#5F6862", textAlign: "center" }}>
                           {LR_LABEL[l]}
                         </Text>
                       ))}
                     </View>
                     {UD_KEYS.map((u, i) => (
-                      <View key={u} style={{ flexDirection: "row", alignItems: "center", borderTopWidth: i === 0 ? 0 : 1, borderTopColor: "#ECE8DE" }}>
-                        <Text style={{ width: 46, fontSize: 12, fontWeight: "700", color: "#5E5A52", textAlign: "center" }}>{UD_LABEL[u]}</Text>
+                      <View key={u} style={{ flexDirection: "row", alignItems: "center", borderTopWidth: i === 0 ? 0 : 1, borderTopColor: "#E0E4E1" }}>
+                        <Text style={{ width: 46, fontSize: 12, fontWeight: "600", color: "#5F6862", textAlign: "center" }}>{UD_LABEL[u]}</Text>
                         {LR_KEYS.map((l) => {
                           const cell = data.lines.matrix[u][l];
                           return (
@@ -346,7 +343,7 @@ export default function ReportScreen() {
                               >
                                 {cell.putts > 0 ? formatStrokes(cell.sgPerPutt, 2) : "—"}
                               </Text>
-                              <Text style={{ color: "#777", fontSize: 10 }}>{cell.putts > 0 ? `${cell.putts}回` : ""}</Text>
+                              <Text style={{ color: "#777", fontSize: 11 }}>{cell.putts > 0 ? `${cell.putts}回` : ""}</Text>
                             </View>
                           );
                         })}
@@ -360,7 +357,7 @@ export default function ReportScreen() {
               <View style={{ marginTop: 4, gap: 6 }}>
                 <ReportHeading title="メモ・次のラウンドの課題" />
                 {[0, 1, 2].map((n) => (
-                  <View key={n} style={{ height: 24, borderBottomWidth: 1, borderBottomColor: "#DCD6C8" }} />
+                  <View key={n} style={{ height: 24, borderBottomWidth: 1, borderBottomColor: "#C9CFCB" }} />
                 ))}
               </View>
             </>
@@ -374,8 +371,7 @@ export default function ReportScreen() {
 function ReportHeading({ title }: { title: string }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <View style={{ width: 3, height: 15, backgroundColor: "#184228", borderRadius: 2 }} />
-      <Text style={{ color: "#171C18", fontFamily: SERIF_FONT, fontSize: 15, fontWeight: "700" }}>{title}</Text>
+      <Text style={{ color: "#111613", fontFamily: SERIF_FONT, fontSize: 15, fontWeight: "600" }}>{title}</Text>
     </View>
   );
 }
@@ -383,10 +379,10 @@ function ReportHeading({ title }: { title: string }) {
 function ReportKpi({ label, value, unit }: { label: string; value: string; unit?: string }) {
   return (
     <View style={{ minWidth: 96, flex: 1 }}>
-      <Text style={{ color: "#5E5A52", fontSize: 11, fontWeight: "700" }}>{label}</Text>
+      <Text style={{ color: "#5F6862", fontSize: 11, fontWeight: "600" }}>{label}</Text>
       <View style={{ flexDirection: "row", alignItems: "baseline", marginTop: 2 }}>
-        <Text style={{ color: "#171C18", fontSize: 18, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{value}</Text>
-        {unit ? <Text style={{ color: "#5E5A52", fontSize: 11, marginLeft: 2 }}>{unit}</Text> : null}
+        <Text style={{ color: "#111613", fontSize: 18, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{value}</Text>
+        {unit ? <Text style={{ color: "#5F6862", fontSize: 11, marginLeft: 2 }}>{unit}</Text> : null}
       </View>
     </View>
   );

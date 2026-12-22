@@ -58,8 +58,8 @@ export function HoleTable({
   return (
     <View>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 10 }}>
-        <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "700" }}>{title}</Text>
-        <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "700" }}>{played.length > 0 ? `${total}パット` : "未入力"}</Text>
+        <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "600" }}>{title}</Text>
+        <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "400" }}>{played.length > 0 ? `${total}パット` : "未入力"}</Text>
       </View>
       <View style={{ flexDirection: "row", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border }}>
         {cols.map((c) => (
@@ -87,15 +87,15 @@ export function HoleTable({
               backgroundColor: pressed ? colors.border : i % 2 ? colors.surface : "transparent",
             })}
           >
-            <Text style={{ flex: 0.6, textAlign: "center", color: colors.foreground, fontSize: 16, fontWeight: "700" }}>{h.holeNumber}</Text>
-            <Text style={{ flex: 0.8, textAlign: "center", color: colors.foreground, fontSize: 14, fontWeight: "700" }}>{puttFor ? PUTT_FOR_CARD[puttFor] : ""}</Text>
+            <Text style={{ flex: 0.6, textAlign: "center", color: colors.foreground, fontSize: 16, fontWeight: "600" }}>{h.holeNumber}</Text>
+            <Text style={{ flex: 0.8, textAlign: "center", color: colors.foreground, fontSize: 14, fontWeight: "400" }}>{puttFor ? PUTT_FOR_CARD[puttFor] : ""}</Text>
             {cells.map((c, j) => (
               <View key={j} style={{ flex: [1.2, 1.1, 0.9][j], alignItems: "center" }}>
-                <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{c.main ? `${c.main}m` : ""}</Text>
+                <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "400", fontVariant: ["tabular-nums"] }}>{c.main ? `${c.main}m` : ""}</Text>
                 {c.sub ? <Text style={{ color: colors.muted, fontSize: 12 }}>{c.sub}</Text> : null}
               </View>
             ))}
-            <Text style={{ flex: 0.6, textAlign: "center", color: colors.foreground, fontSize: 17, fontWeight: "700" }}>{empty ? "·" : h.totalPutts}</Text>
+            <Text style={{ flex: 0.6, textAlign: "center", color: colors.foreground, fontSize: 17, fontWeight: "600" }}>{empty ? "·" : h.totalPutts}</Text>
             <Text
               style={{
                 flex: 0.9,

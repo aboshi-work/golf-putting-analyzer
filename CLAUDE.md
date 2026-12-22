@@ -31,9 +31,13 @@
 
 ## 2026-12-22 UI の作り直しと読み取り精度（ブランチ feat/modern-ui-ocr、未プッシュ・本番未反映）
 
-- **UI**: 影付きカードをやめ、白地（ダークは黒地）＋罫線＋大きな数字に。緑は主要ボタンだけ、選択中は墨色（`theme.config.js`、`components/analysis/ui.tsx`）
-  - ホーム: 画面幅の 3D グリーンに直近5ラウンドの損得、直近10ラウンドの棒グラフ
-  - 分析: 目次をやめ、固定タブ（概要・距離・ライン・条件）に分割
+- **UI（見本B「深緑と細い数字」に決定）**: 白地（ダークは黒地）＋罫線＋細く大きな数字。色は深緑1色（`theme.config.js`）、損は墨・棒は灰。warning は「要確認」専用
+  - 数字は `NUM_THIN`（40px以上）/ `NUM_LIGHT`（20〜39px）。Inter を数字だけに絞った書体（`assets/fonts/`）。太字は見出し・主要ボタン・リンクだけ
+  - **3D のゴルフ場**: `components/green/golf-scene-core.ts`（three.js。ボール・旗・芝・バンカー・林をその場で作る）。起動・ログイン・ホームで使う。
+    `golf-hero.web.tsx` は動的 import・画面外と裏のタブで停止・ホームは1回転がして停止。reduced-motion・3D 不可・ネイティブは静止画（`assets/images/golf-*.jpg`）。
+    **場面を変えたら静止画も作り直す**（quality: "high"・時刻 0）
+  - 分析: 固定タブ（概要・距離・ライン・条件）。上部は「全期間・HC15比　変更」の1行。グリーンマップは真上から見た図
+  - 下メニューは全幅の帯・文字だけ。中央の「撮影」は直接 `/scan-card`。手入力とカード印刷は撮影画面の下のリンク
   - 撮影: OUT/IN を横並び。**Web は端末の標準カメラを開く**（ページ内カメラは解像度を指定できない。実機では未確認）
   - 確認: ホールを開くと、その行の写真を切り抜いて表示（`components/scorecard/row-crop.tsx`）
 - **OCR**: 傾いた写真で向きキーを四隅■と取り違え、IN を OUT として読む不具合を修正（`locateCard` が候補を総当たり。再発防止は `card-v4-in-tilt`）。
@@ -78,7 +82,7 @@
 - **データ**: putts に `missLength`（short/long）を追加 → `drizzle/0005_putts_miss_length.sql`（未適用）。
   `putts.result` は「このパットが入れば何のスコアか」（1ホール1回の「何のパット？」から自動で埋める。`lib/putting.ts`）
 - **分析**: ストロークス・ゲインド中心に作り直し（`lib/putting-stats.ts`、設計は `docs/ANALYTICS.md`）
-- **3D**: `components/green/green-scene.web.tsx`（three.js・動的 import・画面外で停止・reduced-motion 対応）、ネイティブは SVG
+- **3D**: 旧 `green-scene` は 2026-12-22 に廃止（いまは `golf-scene-core.ts`）
 - **デモモード**: ログイン画面「ログインせずにデモを見る」。`lib/demo-mode.ts`（メモリ上のストア）＋ `lib/demo-data.ts`。
   Supabase 停止中の画面確認にも使える（localStorage `putting_analyzer_demo_mode=1`）
 

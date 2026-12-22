@@ -1,17 +1,17 @@
 /** @type {const} */
 const themeColors = {
-  primary: { light: '#0B6B3A', dark: '#4CD08A' },
-  background: { light: '#FFFFFF', dark: '#0B0E0C' },
-  surface: { light: '#F3F5F3', dark: '#151A17' },
-  foreground: { light: '#101512', dark: '#F2F5F3' },
-  muted: { light: '#5C665F', dark: '#9BA69F' },
-  border: { light: '#E3E7E3', dark: '#28302B' },
-  success: { light: '#1A7A3E', dark: '#66CC82' },
+  primary: { light: '#0E4A34', dark: '#86CFAA' },
+  background: { light: '#FFFFFF', dark: '#0C1110' },
+  surface: { light: '#F4F6F4', dark: '#161C19' },
+  foreground: { light: '#111613', dark: '#F1F4F2' },
+  muted: { light: '#5F6862', dark: '#9AA59E' },
+  border: { light: '#E0E4E1', dark: '#2A322D' },
+  success: { light: '#14633F', dark: '#86CFAA' },
   warning: { light: '#C77700', dark: '#FFB74D' },
   error: { light: '#C62828', dark: '#F0625F' },
-  accent: { light: '#8A6100', dark: '#E0B245' },
+  accent: { light: '#5F6862', dark: '#9AA59E' },
   // primary で塗った面の上の文字（ダークの primary は明るい緑なので暗い文字にしてコントラストを確保）
-  onPrimary: { light: '#FFFFFF', dark: '#06170D' },
+  onPrimary: { light: '#FFFFFF', dark: '#08130D' },
 };
 
 module.exports = { themeColors };

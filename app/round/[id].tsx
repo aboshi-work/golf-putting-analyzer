@@ -8,13 +8,13 @@ import { useFocusEffect } from "@react-navigation/native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
 import { ScreenContainer } from "@/components/screen-container";
-import { SERIF_FONT } from "@/constants/theme";
+import { NUM_LIGHT, SERIF_FONT } from "@/constants/theme";
 import { ConfirmBox } from "@/components/ui/confirm-box";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { GreenMapCard } from "@/components/analysis/green-map-card";
 import { useDivergingColors } from "@/components/analysis/charts";
-import { formatStrokes } from "@/components/analysis/ui";
+import { formatStrokes, useHeroNumber } from "@/components/analysis/ui";
 import { HoleTable } from "@/components/round/hole-table";
 import { useColors } from "@/hooks/use-colors";
 import { useBaseline } from "@/hooks/use-baseline";
@@ -27,10 +27,11 @@ import { LABELS, type Round } from "@/lib/types";
 export default function RoundDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const heroNumber = useHeroNumber();
   const colors = useColors();
   const pal = useDivergingColors();
   const { width: screenW } = useWindowDimensions();
-  const contentW = Math.min(screenW, 760) - 32;
+  const contentW = Math.min(screenW, 760) - 48;
 
   const [round, setRound] = useState<Round | null>(null);
   const [handicap, setHandicap] = useState<number | null>(null);
@@ -118,7 +119,7 @@ export default function RoundDetailScreen() {
         <View style={{ width: contentW, gap: 16 }}>
           <Header onBack={() => router.back()} title={`${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`} />
           <View>
-            <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 26, fontWeight: "700", letterSpacing: 0.2 }}>
+            <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 26, fontWeight: "600", letterSpacing: 0.2 }}>
               {round.courseName}
             </Text>
             <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 23, marginTop: 4 }}>{chips.join("・")}</Text>
@@ -135,8 +136,8 @@ export default function RoundDetailScreen() {
           </View>
 
           {empty ? (
-            <View style={[{ backgroundColor: colors.surface, borderRadius: 22, padding: 20, borderWidth: 1, borderColor: colors.border, gap: 12 }, shadowSm]}>
-              <Text style={{ color: colors.foreground, fontSize: 18, fontWeight: "700" }}>ホールの記録を入れましょう</Text>
+            <View style={[{ backgroundColor: colors.surface, borderRadius: 6, padding: 20, borderWidth: 1, borderColor: colors.border, gap: 12 }, shadowSm]}>
+              <Text style={{ color: colors.foreground, fontSize: 18, fontWeight: "600" }}>ホールの記録を入れましょう</Text>
               <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 22 }}>
                 OUT カードと IN カードを開いて1枚ずつ撮影すると、18ホールをまとめて読み取ります。
               </Text>
@@ -146,10 +147,10 @@ export default function RoundDetailScreen() {
           ) : (
             <>
               <View>
-                <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "600" }}>{`${BASELINES[baseline].label}と比べて（${view.played}H）`}</Text>
+                <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "400" }}>{`${BASELINES[baseline].label}と比べて（${view.played}H）`}</Text>
                 <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-                  <Text style={{ color: view.sg.sgPer18 >= 0 ? pal.gain : pal.loss, fontSize: 68, lineHeight: 80, fontWeight: "700", letterSpacing: -2.5, fontVariant: ["tabular-nums"] }}>{formatStrokes(view.sg.sgPer18)}</Text>
-                  <Text style={{ color: colors.foreground, fontSize: 17, fontWeight: "600" }}>打 / 18H換算</Text>
+                  <Text style={{ color: view.sg.sgPer18 >= 0 ? pal.gain : pal.loss, ...heroNumber }}>{formatStrokes(view.sg.sgPer18)}</Text>
+                  <Text style={{ color: colors.foreground, fontSize: 17, fontWeight: "400" }}>打 / 18H換算</Text>
                 </View>
                 <View style={{ flexDirection: "row", marginTop: 12 }}>
                   <Mini label="パット" value={`${view.putts}`} />
@@ -167,7 +168,7 @@ export default function RoundDetailScreen() {
                 <SmallButton icon="pencil" label="手入力で編集" onPress={() => router.push(`/hole-input/${round.id}` as never)} />
               </View>
 
-              {view.points.length > 0 && <GreenMapCard points={view.points} title="このラウンドのグリーンマップ" height={Math.min(360, contentW * 0.9)} />}
+              {view.points.length > 0 && <GreenMapCard points={view.points} title="このラウンドのグリーンマップ" />}
 
               {[
                 { title: "OUT（1〜9）", holes: round.holes.filter((h) => h.holeNumber <= 9) },
@@ -196,11 +197,11 @@ export default function RoundDetailScreen() {
             <View style={{ flexDirection: "row", gap: 16, justifyContent: "center", marginTop: 8 }}>
               {!empty && (
                 <Pressable onPress={() => setConfirm("reset")} style={{ minHeight: 44, justifyContent: "center" }}>
-                  <Text style={{ color: colors.muted, fontSize: 15, fontWeight: "700" }}>記録をリセット</Text>
+                  <Text style={{ color: colors.muted, fontSize: 15, fontWeight: "400" }}>記録をリセット</Text>
                 </Pressable>
               )}
               <Pressable onPress={() => setConfirm("delete")} style={{ minHeight: 44, justifyContent: "center" }}>
-                <Text style={{ color: colors.error, fontSize: 15, fontWeight: "700" }}>ラウンドを削除</Text>
+                <Text style={{ color: colors.error, fontSize: 15, fontWeight: "600" }}>ラウンドを削除</Text>
               </Pressable>
             </View>
           )}
@@ -217,7 +218,7 @@ function Header({ onBack, title }: { onBack: () => void; title: string }) {
       <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="戻る" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", marginLeft: -10 }}>
         <IconSymbol name="arrow.left" size={24} color={colors.foreground} />
       </Pressable>
-      <Text style={{ color: colors.muted, fontSize: 15, fontWeight: "700" }}>{title}</Text>
+      <Text style={{ color: colors.muted, fontSize: 15, fontWeight: "400" }}>{title}</Text>
     </View>
   );
 }
@@ -227,7 +228,7 @@ function Mini({ label, value, color }: { label: string; value: string; color?: s
   return (
     <View style={{ flex: 1 }}>
       <Text style={{ color: colors.muted, fontSize: 14 }}>{label}</Text>
-      <Text style={{ color: color ?? colors.foreground, fontSize: 26, fontWeight: "700", letterSpacing: -0.5, fontVariant: ["tabular-nums"] }}>{value}</Text>
+      <Text style={{ color: color ?? colors.foreground, fontSize: 28, letterSpacing: -0.8, ...NUM_LIGHT }}>{value}</Text>
     </View>
   );
 }
@@ -244,7 +245,7 @@ function BigButton({ icon, label, onPress, primary }: { icon: "camera.fill" | "p
         gap: 10,
         minHeight: 54,
         paddingHorizontal: 16,
-        borderRadius: 16,
+        borderRadius: 6,
         backgroundColor: primary ? colors.primary : colors.background,
         borderWidth: primary ? 0 : 1,
         borderColor: colors.border,
@@ -252,7 +253,7 @@ function BigButton({ icon, label, onPress, primary }: { icon: "camera.fill" | "p
       })}
     >
       <IconSymbol name={icon} size={22} color={primary ? colors.onPrimary : colors.primary} />
-      <Text style={{ color: primary ? colors.onPrimary : colors.foreground, fontSize: 17, fontWeight: "600" }}>{label}</Text>
+      <Text style={{ color: primary ? colors.onPrimary : colors.foreground, fontSize: 17, fontWeight: primary ? "600" : "400" }}>{label}</Text>
     </Pressable>
   );
 }
@@ -264,12 +265,12 @@ function SmallButton({ icon, label, onPress }: { icon: "camera.fill" | "pencil";
       onPress={onPress}
       accessibilityRole="button"
       style={({ pressed }) => [
-        { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, borderRadius: 14, backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 },
+        { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, borderRadius: 6, backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 },
         shadowSm,
       ]}
     >
       <IconSymbol name={icon} size={20} color={colors.primary} />
-      <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "600" }}>{label}</Text>
+      <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "400" }}>{label}</Text>
     </Pressable>
   );
 }
