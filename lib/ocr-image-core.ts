@@ -82,6 +82,30 @@ export function otsuThreshold(img: GrayImage): number {
   return threshold;
 }
 
+/** 各画素のまわり（±r 画素）の平均の明るさ */
+function boxMean(img: GrayImage, r: number): Float32Array {
+  const { width: w, height: h, data } = img;
+  const sum = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) {
+    let row = 0;
+    for (let x = 0; x < w; x++) {
+      row += data[y * w + x];
+      sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + row;
+    }
+  }
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - r);
+    const y1 = Math.min(h, y + r + 1);
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - r);
+      const x1 = Math.min(w, x + r + 1);
+      out[y * w + x] = (sum[y1 * (w + 1) + x1] - sum[y0 * (w + 1) + x1] - sum[y1 * (w + 1) + x0] + sum[y0 * (w + 1) + x0]) / ((y1 - y0) * (x1 - x0));
+    }
+  }
+  return out;
+}
+
 /** ラプラシアンの分散（大きいほどシャープ）。ブレ判定に使う。 */
 export function laplacianVariance(img: GrayImage): number {
   const { width: w, height: h, data } = img;
@@ -184,7 +208,13 @@ export function findCornerMarkers(gray: GrayImage, expectedAspect: number): Mark
  * 形だけでは「左上の■」と「その隣の小さい■（向きキー）」を取り違えることがあるので、
  * 呼び出し側（locateCard）が印刷の目印と照らし合わせて選ぶ。
  */
-export function findCornerMarkerCandidates(gray: GrayImage, expectedAspect: number, limit: number): MarkerDetection[] {
+export function findCornerMarkerCandidates(
+  gray: GrayImage,
+  expectedAspect: number,
+  limit: number,
+  /** true = 周りの明るさと比べて黒い所を探す（影が半分かかった写真用。全体で1つの基準だと影の中が丸ごと黒になる） */
+  local = false,
+): MarkerDetection[] {
   // 長い辺を約640px にそろえる。横幅基準だと縦長の写真（カード v4 は開くと縦長）が縮小されず、
   // 罫線や文字の塊が多すぎて候補の上限に達し、下側の■まで調べられないことがあった
   const longSide = Math.max(gray.width, gray.height);
@@ -194,7 +224,10 @@ export function findCornerMarkerCandidates(gray: GrayImage, expectedAspect: numb
   // 紙は明るく、マークは最も暗い部類。Otsu より少し厳しめにして罫線・文字の連結を減らす
   const dark = Math.min(threshold, 120);
   const bin = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) bin[i] = data[i] < dark ? 1 : 0;
+  if (local) {
+    const mean = boxMean(small, Math.round(Math.min(w, h) * 0.06));
+    for (let i = 0; i < w * h; i++) bin[i] = data[i] < mean[i] * 0.55 ? 1 : 0;
+  } else for (let i = 0; i < w * h; i++) bin[i] = data[i] < dark ? 1 : 0;
 
   const blobs = connectedComponents(bin, w, h);
   const minSize = Math.max(3, w * 0.006);
@@ -206,7 +239,7 @@ export function findCornerMarkerCandidates(gray: GrayImage, expectedAspect: numb
     const aspect = bw / bh;
     if (aspect < 0.55 || aspect > 1.8) return false;
     const fill = b.area / (bw * bh);
-    return fill > 0.5;
+    return fill > 0.5 && (!local || isOnPaper(small, b));
   });
   if (candidates.length < 4) return [];
 
@@ -276,6 +309,21 @@ export function findCornerMarkerCandidates(gray: GrayImage, expectedAspect: numb
       score: b.score * scale * scale,
       markerSize: b.markerSize * scale,
     }));
+}
+
+/** ■のまわりがぐるりと明るい紙か（芝や木の影の暗い点を候補から外す） */
+function isOnPaper(img: GrayImage, b: Blob): boolean {
+  const at = (x: number, y: number) => img.data[Math.max(0, Math.min(img.height - 1, Math.round(y))) * img.width + Math.max(0, Math.min(img.width - 1, Math.round(x)))];
+  const rx = (b.maxX - b.minX + 1) / 2;
+  const ry = (b.maxY - b.minY + 1) / 2;
+  const core = (at(b.cx, b.cy) + at(b.cx - rx * 0.4, b.cy) + at(b.cx + rx * 0.4, b.cy) + at(b.cx, b.cy - ry * 0.4) + at(b.cx, b.cy + ry * 0.4)) / 5;
+  let bright = 0;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * 2 * Math.PI;
+    const k = 1.25 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+    if (at(b.cx + Math.cos(a) * (rx * k + 1), b.cy + Math.sin(a) * (ry * k + 1)) > core * 1.8 + 12) bright++;
+  }
+  return bright >= 13;
 }
 
 /** 縮小画像で見つけたマークの中心を、元の解像度の画素の重心で追い込む（枠の位置ずれを減らす） */
@@ -360,15 +408,29 @@ export function applyHomography(H: number[], p: Point): Point {
  * 射影変換で画像を補正する。
  * @param H 出力座標 → 入力座標 のホモグラフィ（dst→src）。solveHomography(dstQuad, srcQuad) で得る。
  */
-export function warpPerspective(src: RgbaImage, H: number[], outW: number, outH: number): RgbaImage {
+export function warpPerspective(
+  src: RgbaImage,
+  H: number[],
+  outW: number,
+  outH: number,
+  /** 出力座標のずれ（紙のうねりの補正）。(u, v) の代わりに (u+dx, v+dy) の場所を写す */
+  shift?: (u: number, v: number) => [number, number],
+): RgbaImage {
   const out = new Uint8ClampedArray(outW * outH * 4);
   const { width: sw, height: sh, data } = src;
-  for (let v = 0; v < outH; v++) {
-    for (let u = 0; u < outW; u++) {
+  for (let v0 = 0; v0 < outH; v0++) {
+    for (let u0 = 0; u0 < outW; u0++) {
+      let u = u0;
+      let v = v0;
+      if (shift) {
+        const [dx, dy] = shift(u0, v0);
+        u += dx;
+        v += dy;
+      }
       const den = H[6] * u + H[7] * v + H[8];
       const x = (H[0] * u + H[1] * v + H[2]) / den;
       const y = (H[3] * u + H[4] * v + H[5]) / den;
-      const o = (v * outW + u) * 4;
+      const o = (v0 * outW + u0) * 4;
       if (x < 0 || y < 0 || x >= sw - 1 || y >= sh - 1) {
         out[o] = out[o + 1] = out[o + 2] = 255;
         out[o + 3] = 255;
