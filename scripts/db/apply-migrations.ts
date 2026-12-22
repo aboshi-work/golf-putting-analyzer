@@ -1,5 +1,5 @@
 /**
- * 未適用のマイグレーション（0003 / 0004 / 0005）を本番 DB に適用する。
+ * 未適用のマイグレーション（0003〜0006）を本番 DB に適用する。
  *
  *   npx tsx scripts/db/apply-migrations.ts          … 何をするかを表示するだけ（既定）
  *   npx tsx scripts/db/apply-migrations.ts --apply  … 1トランザクションで適用し、適用後に検証
@@ -41,7 +41,8 @@ async function main() {
       const [idx] = await sql`SELECT to_regclass('public."holes_roundId_holeNumber_unique"') AS t`;
       const [rls] = await sql`SELECT bool_and(c.relrowsecurity) AS ok FROM pg_class c JOIN pg_namespace ns ON ns.oid = c.relnamespace WHERE ns.nspname = 'public' AND c.relname = ANY(${TABLES})`;
       const [col] = await sql`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'putts' AND column_name = 'missLength'`;
-      return { m0003: Boolean(idx.t), m0004: Boolean(rls.ok), m0005: col.n > 0 };
+      const [sh] = await sql`SELECT c.relrowsecurity AS rls FROM pg_class c JOIN pg_namespace ns ON ns.oid = c.relnamespace WHERE ns.nspname = 'public' AND c.relname = 'shares'`;
+      return { m0003: Boolean(idx.t), m0004: Boolean(rls.ok), m0005: col.n > 0, m0006: Boolean(sh?.rls) };
     };
 
     const before = await state();
@@ -49,6 +50,7 @@ async function main() {
       { name: "0003 holes の重複削除・ユニーク索引・FK 索引", file: "0003_holes_unique_and_fk_indexes.sql", done: before.m0003 },
       { name: "0004 RLS 有効化・anon/authenticated の権限取り消し", file: "0004_enable_rls.sql", done: before.m0004 },
       { name: "0005 putts.missLength 列の追加", file: "0005_putts_miss_length.sql", done: before.m0005 },
+      { name: "0006 shares 表の追加（見せる相手）", file: "0006_shares.sql", done: before.m0006 },
     ];
     for (const p of plan) console.log(`${p.done ? "適用済み" : "未適用  "}  ${p.name}`);
     const todo = plan.filter((p) => !p.done);
@@ -71,9 +73,9 @@ async function main() {
     });
 
     const after = await state();
-    const [anon] = await sql`SELECT has_table_privilege('anon', 'public.rounds', 'SELECT') AS ok`;
-    console.log(`\n検証: 0003=${after.m0003} 0004=${after.m0004} 0005=${after.m0005} / anon が rounds を読める=${anon.ok}`);
-    if (!after.m0003 || !after.m0004 || !after.m0005 || anon.ok) throw new Error("適用後の検証に失敗しました");
+    const [anon] = await sql`SELECT has_table_privilege('anon', 'public.rounds', 'SELECT') OR has_table_privilege('anon', 'public.shares', 'SELECT') AS ok`;
+    console.log(`\n検証: 0003=${after.m0003} 0004=${after.m0004} 0005=${after.m0005} 0006=${after.m0006} / anon が rounds・shares を読める=${anon.ok}`);
+    if (!after.m0003 || !after.m0004 || !after.m0005 || !after.m0006 || anon.ok) throw new Error("適用後の検証に失敗しました");
     console.log("すべて適用・検証しました。");
   } finally {
     await sql.end({ timeout: 5 });

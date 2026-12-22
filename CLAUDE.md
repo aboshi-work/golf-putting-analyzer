@@ -29,13 +29,25 @@
 - オフライン保存キュー、距離別チャートのツアー目安、CSV エクスポート
 - （v2 の `scripts/ocr/`・`lib/ocr-layout.ts` は v3 で廃止）
 
-## 2026-12-22 UI の作り直しと読み取り精度（ブランチ feat/modern-ui-ocr、未プッシュ・本番未反映）
+## 2026-12-22 写真に近いゴルフ場（ブランチ feat/realistic-hero、feat/sharing の上。未プッシュ・本番未反映）
+
+- 「本気でリアルに」と言われ、その場で描く 3D をやめて Blender の動画にした。背景は本物のゴルフ場の360度写真（CC0）
+- iPhone 実機での自動再生は未確認（低電力モードでは静止画になる作り）
+
+## 2026-12-22 見せる相手（ブランチ feat/sharing、未プッシュ・本番 DB 未適用・本番未反映）
+
+- 招待した相手だけが分析とラウンドを見られる（見るだけ）。設計と実装の場所は `docs/SHARING.md`。設定 → 見せる相手
+- **本番に出す順番**: 先に `npx tsx scripts/db/apply-migrations.ts`（確認）→ `--apply` で 0006 を適用 → そのあと main に入れる。どちらも本人の了承を取ってから
+- 開発用に `@electric-sql/pglite` を追加（テスト専用）。pnpm で入れるときは `--store-dir ~/Library/pnpm/store` を付ける（付けないと置き場が違うと言われて止まる）
+- Google ログインを通した招待の受け取りは未確認（手元では仮のログインで確認）
+
+## 2026-12-22 UI の作り直しと読み取り精度（PR #8、2026-12-22 に main へマージ・本番反映済み）
 
 - **UI（見本B「深緑と細い数字」に決定）**: 白地（ダークは黒地）＋罫線＋細く大きな数字。色は深緑1色（`theme.config.js`）、損は墨・棒は灰。warning は「要確認」専用
   - 数字は `NUM_THIN`（40px以上）/ `NUM_LIGHT`（20〜39px）。Inter を数字だけに絞った書体（`assets/fonts/`）。太字は見出し・主要ボタン・リンクだけ
-  - **3D のゴルフ場**: `components/green/golf-scene-core.ts`（three.js。ボール・旗・芝・バンカー・林をその場で作る）。起動・ログイン・ホームで使う。
-    `golf-hero.web.tsx` は動的 import・画面外と裏のタブで停止・ホームは1回転がして停止。reduced-motion・3D 不可・ネイティブは静止画（`assets/images/golf-*.jpg`）。
-    **場面を変えたら静止画も作り直す**（quality: "high"・時刻 0）
+  - **ゴルフ場の場面**: Blender で描いた動画（`assets/video/golf-*.mp4`）と、1コマ目と同じ静止画（`assets/images/golf-*.webp`）。`components/green/golf-hero.web.tsx` が流す。起動・ログイン・招待・ホームで使う。構図は start / short（背の低い縦画面）/ home / wide（横長）の4つ。作り直し方は `scripts/hero/README.md`
+    画面外と裏のタブで停止・ホームは1回転がして停止。reduced-motion・通信量の節約・自動再生できない端末・ネイティブは静止画。
+    文字の下の影は `SKY_SHADE`・`SCENE_SHADE`（緑の影は作り物に見えるので使わない。白文字の明暗比5以上を確認済み）
   - 分析: 固定タブ（概要・距離・ライン・条件）。上部は「全期間・HC15比　変更」の1行。グリーンマップは真上から見た図
   - 下メニューは全幅の帯・文字だけ。中央の「撮影」は直接 `/scan-card`。手入力とカード印刷は撮影画面の下のリンク
   - 撮影: OUT/IN を横並び。**Web は端末の標準カメラを開く**（ページ内カメラは解像度を指定できない。実機では未確認）
@@ -82,7 +94,7 @@
 - **データ**: putts に `missLength`（short/long）を追加 → `drizzle/0005_putts_miss_length.sql`（未適用）。
   `putts.result` は「このパットが入れば何のスコアか」（1ホール1回の「何のパット？」から自動で埋める。`lib/putting.ts`）
 - **分析**: ストロークス・ゲインド中心に作り直し（`lib/putting-stats.ts`、設計は `docs/ANALYTICS.md`）
-- **3D**: 旧 `green-scene` は 2026-12-22 に廃止（いまは `golf-scene-core.ts`）
+- **3D**: その場で描く three.js 版（`green-scene`・`golf-scene-core.ts`）は 2026-12-22 に廃止し、Blender の動画に置き換えた。`three` も外した
 - **デモモード**: ログイン画面「ログインせずにデモを見る」。`lib/demo-mode.ts`（メモリ上のストア）＋ `lib/demo-data.ts`。
   Supabase 停止中の画面確認にも使える（localStorage `putting_analyzer_demo_mode=1`）
 

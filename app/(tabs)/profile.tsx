@@ -361,6 +361,14 @@ export default function ProfileScreen() {
               </Pressable>
             </Card>
 
+            {/* 見せる相手 */}
+            <Card>
+              <SectionTitle title="見せる相手" subtitle="コーチや仲間を招待して、分析とラウンドを見てもらえます。見せてもらっている人のデータもここから開きます。" />
+              <Pressable onPress={() => router.push("/sharing" as never)} accessibilityRole="button" style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+                <Text style={{ color: colors.primary, fontSize: 16, fontWeight: "600" }}>見せる相手を開く</Text>
+              </Pressable>
+            </Card>
+
             {/* 分析の比較基準 */}
             <Card>
               <SectionTitle title="分析で比べる相手" subtitle="ストロークス・ゲインド（損得）の基準です。分析タブでも切り替えられます。" />

@@ -2,34 +2,27 @@
  * ラウンド詳細。結論（損得・パット数の内訳）→ グリーンマップ → カードと同じ並びの表。
  * 未入力のラウンドでは「カードを撮影」「手入力」を大きく出す。
  */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
 import { ScreenContainer } from "@/components/screen-container";
-import { NUM_LIGHT, SERIF_FONT } from "@/constants/theme";
 import { ConfirmBox } from "@/components/ui/confirm-box";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { IconSymbol } from "@/components/ui/icon-symbol";
-import { GreenMapCard } from "@/components/analysis/green-map-card";
-import { useDivergingColors } from "@/components/analysis/charts";
-import { formatStrokes, useHeroNumber } from "@/components/analysis/ui";
-import { HoleTable } from "@/components/round/hole-table";
+import { RoundResult, RoundTitle, useRoundView } from "@/components/round/round-view";
 import { useColors } from "@/hooks/use-colors";
 import { useBaseline } from "@/hooks/use-baseline";
 import { shadowSm } from "@/lib/card-shadow";
 import { hapticSuccess } from "@/lib/haptics";
-import { BASELINES, greenPoints, holeObservations, sgSummary } from "@/lib/putting-stats";
 import { deleteRound, getRoundWithPending, getUserProfile, resetRoundHoles } from "@/lib/storage";
-import { LABELS, type Round } from "@/lib/types";
+import type { Round } from "@/lib/types";
 
 export default function RoundDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const heroNumber = useHeroNumber();
   const colors = useColors();
-  const pal = useDivergingColors();
   const { width: screenW } = useWindowDimensions();
   const contentW = Math.min(screenW, 760) - 48;
 
@@ -58,21 +51,7 @@ export default function RoundDetailScreen() {
     }, [id]),
   );
 
-  const view = useMemo(() => {
-    if (!round) return null;
-    const holes = holeObservations([round], baseline);
-    const sgByHole = new Map(holes.map((h) => [h.hole.holeNumber, h.sg]));
-    return {
-      holes,
-      sg: sgSummary(holes),
-      points: greenPoints(holes),
-      sgByHole,
-      played: holes.length,
-      putts: holes.reduce((s, h) => s + h.total, 0),
-      one: holes.filter((h) => h.total === 1).length,
-      three: holes.filter((h) => h.total >= 3).length,
-    };
-  }, [round, baseline]);
+  const view = useRoundView(round, baseline);
 
   const onConfirm = async () => {
     if (!round || !confirm) return;
@@ -105,12 +84,6 @@ export default function RoundDetailScreen() {
   }
 
   const d = new Date(`${round.date}T00:00:00`);
-  const chips = [
-    round.stimpmeter ? `${round.stimpmeter}ft` : null,
-    round.grassType ? LABELS.grassType[round.grassType] : null,
-    round.putterName || null,
-    round.weather ? LABELS.weather[round.weather] : null,
-  ].filter(Boolean) as string[];
   const empty = view.played === 0;
 
   return (
@@ -119,10 +92,7 @@ export default function RoundDetailScreen() {
         <View style={{ width: contentW, gap: 16 }}>
           <Header onBack={() => router.back()} title={`${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`} />
           <View>
-            <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 26, fontWeight: "600", letterSpacing: 0.2 }}>
-              {round.courseName}
-            </Text>
-            <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 23, marginTop: 4 }}>{chips.join("・")}</Text>
+            <RoundTitle round={round} />
             <View style={{ flexDirection: "row" }}>
               <Pressable
                 onPress={() => router.push(`/new-round?edit=${round.id}` as never)}
@@ -146,42 +116,18 @@ export default function RoundDetailScreen() {
             </View>
           ) : (
             <>
-              <View>
-                <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "400" }}>{`${BASELINES[baseline].label}と比べて（${view.played}H）`}</Text>
-                <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-                  <Text style={{ color: view.sg.sgPer18 >= 0 ? pal.gain : pal.loss, ...heroNumber }}>{formatStrokes(view.sg.sgPer18)}</Text>
-                  <Text style={{ color: colors.foreground, fontSize: 17, fontWeight: "400" }}>打 / 18H換算</Text>
-                </View>
-                <View style={{ flexDirection: "row", marginTop: 12 }}>
-                  <Mini label="パット" value={`${view.putts}`} />
-                  <Mini label="期待値" value={((view.sg.expectedPer18 * view.played) / 18).toFixed(1)} />
-                  <Mini label="1パット" value={`${view.one}`} />
-                  <Mini label="3パット" value={`${view.three}`} color={view.three > 0 ? pal.loss : undefined} />
-                </View>
-                <Text style={{ color: colors.muted, fontSize: 13, marginTop: 10, lineHeight: 20 }}>
-                  期待値＝同じ1st パットの距離から{BASELINES[baseline].short}が打った場合のパット数
-                </Text>
-              </View>
-
+              <RoundResult
+                round={round}
+                view={view}
+                baseline={baseline}
+                onPressHole={(n) => router.push(`/hole-input/${round.id}?hole=${n}` as never)}
+                actions={
               <View style={{ flexDirection: "row", gap: 10 }}>
                 <SmallButton icon="camera.fill" label="カードを読み取る" onPress={() => router.push(`/scan-card?roundId=${round.id}` as never)} />
                 <SmallButton icon="pencil" label="手入力で編集" onPress={() => router.push(`/hole-input/${round.id}` as never)} />
               </View>
-
-              {view.points.length > 0 && <GreenMapCard points={view.points} title="このラウンドのグリーンマップ" />}
-
-              {[
-                { title: "OUT（1〜9）", holes: round.holes.filter((h) => h.holeNumber <= 9) },
-                { title: "IN（10〜18）", holes: round.holes.filter((h) => h.holeNumber >= 10) },
-              ].map((g) => (
-                <HoleTable
-                  key={g.title}
-                  title={g.title}
-                  holes={g.holes}
-                  sgByHole={view.sgByHole}
-                  onPressHole={(n) => router.push(`/hole-input/${round.id}?hole=${n}` as never)}
-                />
-              ))}
+                }
+              />
             </>
           )}
 
@@ -219,16 +165,6 @@ function Header({ onBack, title }: { onBack: () => void; title: string }) {
         <IconSymbol name="arrow.left" size={24} color={colors.foreground} />
       </Pressable>
       <Text style={{ color: colors.muted, fontSize: 15, fontWeight: "400" }}>{title}</Text>
-    </View>
-  );
-}
-
-function Mini({ label, value, color }: { label: string; value: string; color?: string }) {
-  const colors = useColors();
-  return (
-    <View style={{ flex: 1 }}>
-      <Text style={{ color: colors.muted, fontSize: 14 }}>{label}</Text>
-      <Text style={{ color: color ?? colors.foreground, fontSize: 28, letterSpacing: -0.8, ...NUM_LIGHT }}>{value}</Text>
     </View>
   );
 }

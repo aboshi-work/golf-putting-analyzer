@@ -39,7 +39,8 @@ export function HoleTable({
   title: string;
   holes: HoleData[];
   sgByHole: Map<number, number | null>;
-  onPressHole: (holeNumber: number) => void;
+  /** 省略すると見るだけの表になる */
+  onPressHole?: (holeNumber: number) => void;
 }) {
   const colors = useColors();
   const pal = useDivergingColors();
@@ -77,9 +78,10 @@ export function HoleTable({
         return (
           <Pressable
             key={h.holeNumber}
-            onPress={() => onPressHole(h.holeNumber)}
-            accessibilityRole="button"
-            accessibilityLabel={`${h.holeNumber}番ホール${empty ? "、未入力" : `、${h.totalPutts}パット`}。タップして編集`}
+            disabled={!onPressHole}
+            onPress={() => onPressHole?.(h.holeNumber)}
+            accessibilityRole={onPressHole ? "button" : undefined}
+            accessibilityLabel={`${h.holeNumber}番ホール${empty ? "、未入力" : `、${h.totalPutts}パット`}${onPressHole ? "。タップして編集" : ""}`}
             style={({ pressed }) => ({
               flexDirection: "row",
               alignItems: "center",

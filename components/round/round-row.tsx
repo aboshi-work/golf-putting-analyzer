@@ -52,7 +52,7 @@ export function RoundRow({
       </Text>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text numberOfLines={1} style={{ color: colors.foreground, fontSize: 16, lineHeight: 24 }}>
-          {round.courseName}
+          {round.courseName || "コース名は非公開"}
         </Text>
         {!compact || !sg ? (
           <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 13, marginTop: 2, lineHeight: 19 }}>
