@@ -5,7 +5,17 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 import { DEEP_GREEN, ON_GREEN } from "./golf-hero-shared";
 
-export function StartTitle({ width, height }: { width: number; height: number }) {
+export function StartTitle({
+  width,
+  height,
+  title = "パッティング分析",
+  subtitle = "カードに書いて、撮るだけ。",
+}: {
+  width: number;
+  height: number;
+  title?: string;
+  subtitle?: string;
+}) {
   const insets = useSafeAreaInsets();
   return (
     <View pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width, height }}>
@@ -23,8 +33,8 @@ export function StartTitle({ width, height }: { width: number; height: number })
         <Rect x={0} y={0} width={width} height={height} fill="url(#startShade)" />
       </Svg>
       <View style={{ width: Math.min(width, 440), alignSelf: "center", paddingHorizontal: 24, paddingTop: Math.max(insets.top, 16) + 24 }}>
-        <Text accessibilityRole="header" style={{ color: ON_GREEN, fontSize: 34, fontWeight: "600", lineHeight: 46 }}>パッティング分析</Text>
-        <Text style={{ color: ON_GREEN, fontSize: 16, lineHeight: 26, marginTop: 4 }}>カードに書いて、撮るだけ。</Text>
+        <Text accessibilityRole="header" style={{ color: ON_GREEN, fontSize: title.includes("\n") ? 27 : 34, fontWeight: "600", lineHeight: title.includes("\n") ? 37 : 46 }}>{title}</Text>
+        <Text style={{ color: ON_GREEN, fontSize: 16, lineHeight: 26, marginTop: 4 }}>{subtitle}</Text>
       </View>
     </View>
   );

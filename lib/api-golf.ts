@@ -25,7 +25,7 @@ import {
 
 // ─── Low-level tRPC HTTP helpers ──────────────────────────────────────────────
 
-async function trpcQuery<T>(path: string, input?: unknown): Promise<T> {
+export async function trpcQuery<T>(path: string, input?: unknown): Promise<T> {
   const token = await Auth.getSessionToken();
   const baseUrl = getApiBaseUrl();
   // tRPC batch format: input must be keyed by batch index "0"
@@ -40,7 +40,7 @@ async function trpcQuery<T>(path: string, input?: unknown): Promise<T> {
   return parseTrpcResponse<T>(res);
 }
 
-async function trpcMutate<T>(path: string, input?: unknown): Promise<T> {
+export async function trpcMutate<T>(path: string, input?: unknown): Promise<T> {
   const token = await Auth.getSessionToken();
   const baseUrl = getApiBaseUrl();
   const url = `${baseUrl}/api/trpc/${path}?batch=1`;
@@ -137,7 +137,7 @@ interface DbCourse {
   createdAt: string | Date;
 }
 
-interface DbRound {
+export interface DbRound {
   id: number;
   userId: number;
   date: string;
@@ -278,7 +278,7 @@ function dbHoleToClient(db: DbHole): HoleData {
   };
 }
 
-function dbRoundToClient(db: DbRound): Round {
+export function dbRoundToClient(db: DbRound): Round {
   // Build 18 holes: merge DB holes into a full 18-hole array
   const dbHoles = (db.holes ?? []).map(dbHoleToClient);
   const holesMap = new Map<number, HoleData>(dbHoles.map((h) => [h.holeNumber, h]));

@@ -1,4 +1,5 @@
 import { ThemedView } from "@/components/themed-view";
+import { afterLoginPath } from "@/lib/pending-invite";
 import { supabase } from "@/lib/supabase";
 import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
@@ -25,7 +26,8 @@ export default function OAuthCallback() {
           } = await supabase.auth.getSession();
           if (session) {
             setStatus("success");
-            setTimeout(() => router.replace("/(tabs)"), 500);
+            const next = await afterLoginPath();
+            setTimeout(() => router.replace(next as never), 500);
           } else {
             setStatus("error");
             setErrorMessage("No session found");
@@ -64,7 +66,8 @@ export default function OAuthCallback() {
           }
 
           setStatus("success");
-          setTimeout(() => router.replace("/(tabs)"), 800);
+          const next = await afterLoginPath();
+            setTimeout(() => router.replace(next as never), 800);
           return;
         }
 
@@ -78,7 +81,8 @@ export default function OAuthCallback() {
             return;
           }
           setStatus("success");
-          setTimeout(() => router.replace("/(tabs)"), 800);
+          const next = await afterLoginPath();
+            setTimeout(() => router.replace(next as never), 800);
           return;
         }
 

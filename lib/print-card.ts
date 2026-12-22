@@ -6,7 +6,7 @@ export const PRINT_CARD_PATH = "/scorecard/putting-card-v4.html";
 export const PRINT_CARD_PDF_PATH = "/scorecard/putting-card-v4.pdf";
 
 // ネイティブでは Web 版（Vercel）に置いた HTML を開く
-const WEB_ORIGIN = process.env.EXPO_PUBLIC_WEB_URL || "https://putting-analyzer-v2.vercel.app";
+export const WEB_ORIGIN = process.env.EXPO_PUBLIC_WEB_URL || "https://putting-analyzer-v2.vercel.app";
 
 /** 印刷用カードを開く（Web: 新しいタブ / ネイティブ: アプリ内ブラウザ） */
 export async function openPrintCard(): Promise<void> {

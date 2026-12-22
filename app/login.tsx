@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import * as Linking from "expo-linking";
+import { useLocalSearchParams } from "expo-router";
 
 import { GolfHero } from "@/components/green/golf-hero";
 import { DEEP_GREEN, ON_GREEN } from "@/components/green/golf-hero-shared";
@@ -22,6 +22,7 @@ import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
 import { shadowLg, shadowPrimary } from "@/lib/card-shadow";
 import { setDemoMode } from "@/lib/demo-mode";
+import { startGoogleLogin } from "@/lib/google-login";
 import { supabase } from "@/lib/supabase";
 
 type Mode = "signin" | "signup";
@@ -36,7 +37,8 @@ export default function LoginScreen() {
   const screenW = rawW > 0 ? rawW : 390;
   const screenH = rawH > 0 ? rawH : 844;
 
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const { mail } = useLocalSearchParams<{ mail?: string }>();
+  const [sheetOpen, setSheetOpen] = useState(mail === "1"); // 招待画面の「メールでログイン」から来たとき
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -77,21 +79,9 @@ export default function LoginScreen() {
   const handleGoogleLogin = async () => {
     setLoading(true);
     setError(null);
-    try {
-      const redirectTo =
-        Platform.OS === "web" && typeof window !== "undefined"
-          ? `${window.location.origin}/oauth/callback`
-          : Linking.createURL("oauth/callback");
-      const { error: err } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo },
-      });
-      if (err) setError(err.message);
-    } catch {
-      setError("Googleログインに失敗しました");
-    } finally {
-      setLoading(false);
-    }
+    const err = await startGoogleLogin();
+    if (err) setError(err);
+    setLoading(false);
   };
 
   return (

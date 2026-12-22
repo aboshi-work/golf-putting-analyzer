@@ -16,7 +16,8 @@ import {
 import type { EdgeInsets, Rect } from "react-native-safe-area-context";
 
 import { trpc, createTRPCClient } from "@/lib/trpc";
-import { SessionProvider, useSession } from "@/lib/session-context";
+import { afterLoginPath } from "@/lib/pending-invite";
+import { SessionProvider, useIsDemo, useSession } from "@/lib/session-context";
 import { AnimatedSplash } from "@/components/animated-splash";
 
 const DEFAULT_WEB_INSETS: EdgeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -29,6 +30,7 @@ export const unstable_settings = {
 /** Auth guard: redirects to /login when unauthenticated */
 function AuthGuard() {
   const session = useSession();
+  const isDemo = useIsDemo();
   const router = useRouter();
   const segments = useSegments();
 
@@ -39,14 +41,31 @@ function AuthGuard() {
     const currentRoute = segments[0] as string | undefined;
     const isPublicRoute =
       currentRoute === "login" ||
-      currentRoute === "oauth";
+      currentRoute === "oauth" ||
+      currentRoute === "invite";
 
     if (!session && !isPublicRoute) {
       router.replace("/login");
     } else if (session && (currentRoute === "login" || currentRoute === "oauth")) {
-      router.replace("/(tabs)");
+      if (isDemo) {
+        router.replace("/(tabs)");
+        return;
+      }
+      let alive = true;
+      void afterLoginPath().then((path) => alive && router.replace(path as never));
+      return () => {
+        alive = false;
+      };
     }
-  }, [session, segments]);
+  }, [session, isDemo, segments]);
+
+  // 確認メールのリンクなど、ログイン画面を通らずにログインしたときも、途中だった招待へ戻す
+  useEffect(() => {
+    if (!session || isDemo) return;
+    void afterLoginPath().then((path) => path === "/invite" && router.replace(path as never));
+    // ログインした時だけ調べる
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(session), isDemo]);
 
   return null;
 }
@@ -67,6 +86,7 @@ function AppShell() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="login" />
         <Stack.Screen name="oauth/callback" />
+        <Stack.Screen name="invite" />
       </Stack>
       <StatusBar style="auto" />
       {splashVisible && (
