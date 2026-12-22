@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   varchar,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
 
@@ -216,3 +217,28 @@ export const putts = pgTable("putts", {
 
 export type Putt = typeof putts.$inferSelect;
 export type InsertPutt = typeof putts.$inferInsert;
+
+// ─── Shares（分析とラウンドを見せる相手） ─────────────────────────────────────
+
+export const shares = pgTable("shares", {
+  id: serial("id").primaryKey(),
+  ownerId: integer("ownerId")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  viewerId: integer("viewerId").references(() => users.id, { onDelete: "cascade" }), // 受け取るまで空
+  label: varchar("label", { length: 64 }).notNull(), // 持ち主が付けた相手の名前
+  tokenHash: varchar("tokenHash", { length: 64 }).notNull().unique(), // 招待リンクの合言葉の SHA-256（合言葉そのものは残さない）
+  showCourse: boolean("showCourse").default(true).notNull(),
+  showFeel: boolean("showFeel").default(false).notNull(), // メンタルとタッチ
+  expiresAt: timestamp("expiresAt").notNull(),
+  acceptedAt: timestamp("acceptedAt"),
+  revokedAt: timestamp("revokedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (t) => [
+  index("shares_ownerId_idx").on(t.ownerId),
+  index("shares_viewerId_idx").on(t.viewerId),
+  // 同じ相手への有効な共有は1つだけ
+  uniqueIndex("shares_owner_viewer_active").on(t.ownerId, t.viewerId).where(sql`"revokedAt" IS NULL`),
+]);
+
+export type Share = typeof shares.$inferSelect;

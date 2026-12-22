@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { protectedProcedure, router } from "./_core/trpc";
 import { clearUserCache } from "./_core/context";
+import { sharingRouter } from "./sharingRouter";
 import {
   createCourse,
   createPutter,
@@ -447,4 +448,5 @@ export const golfRouter = router({
   courses: coursesRouter,
   rounds: roundsRouter,
   holes: holesRouter,
+  sharing: sharingRouter,
 });
