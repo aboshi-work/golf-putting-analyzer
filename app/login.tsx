@@ -5,18 +5,18 @@ import {
   Modal,
   Platform,
   Pressable,
-  StyleSheet,
   Text,
   TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import * as Linking from "expo-linking";
 
-import { GreenScene } from "@/components/green/green-scene";
-import { STAGE } from "@/components/green/green-types";
+import { GolfHero } from "@/components/green/golf-hero";
+import { DEEP_GREEN, ON_GREEN } from "@/components/green/golf-hero-shared";
+import { StartTitle } from "@/components/green/start-title";
+import { Segmented } from "@/components/analysis/ui";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
@@ -27,7 +27,7 @@ import { supabase } from "@/lib/supabase";
 type Mode = "signin" | "signup";
 
 /**
- * スタート画面（フルスクリーン 3D グリーン）。
+ * スタート画面（ゴルフ場の 3D）。
  * 最初からメール入力欄を出さず、Google / メールシート / デモ体験の3導線だけを置く。
  */
 export default function LoginScreen() {
@@ -95,136 +95,43 @@ export default function LoginScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: STAGE.bgBottom }}>
-      {/* 背景フルスクリーン 3D グリーン */}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <GreenScene
-          mode="hero"
-          height={screenH}
-          radius={0}
-          accessibilityLabel="グリーン上でボールがカップに入るアニメーション"
-        />
-        {/* 上下になめらかな暗緑グラデーションを重ねて文字とボタンの視認性を確保 */}
-        <Svg width={screenW} height={screenH} style={StyleSheet.absoluteFill}>
-          <Defs>
-            <LinearGradient id="startScrim" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0%" stopColor="#07130C" stopOpacity={0.82} />
-              <Stop offset="28%" stopColor="#07130C" stopOpacity={0.22} />
-              <Stop offset="56%" stopColor="#07130C" stopOpacity={0.08} />
-              <Stop offset="80%" stopColor="#07130C" stopOpacity={0.74} />
-              <Stop offset="100%" stopColor="#07130C" stopOpacity={0.96} />
-            </LinearGradient>
-          </Defs>
-          <Rect x={0} y={0} width={screenW} height={screenH} fill="url(#startScrim)" />
-        </Svg>
-      </View>
+    <View style={{ flex: 1, backgroundColor: DEEP_GREEN }}>
+      <GolfHero variant="start" width={screenW} height={screenH} label="朝のグリーン。手前のボールが転がり、旗の立つカップに入る" />
+      <StartTitle width={screenW} height={screenH} />
 
-      <SafeAreaView style={{ flex: 1, justifyContent: "space-between", alignItems: "center" }} edges={["top", "bottom"]}>
-        {/* 上部ブランドタイトル */}
-        <View style={{ width: "100%", maxWidth: 440, paddingHorizontal: 24, paddingTop: 28 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: STAGE.one }} />
-            <Text style={{ color: STAGE.one, fontSize: 12, fontWeight: "800", letterSpacing: 2 }}>
-              STROKE GAINED PUTTING
-            </Text>
-          </View>
-          <Text
-            style={{
-              color: STAGE.text,
-              fontSize: 34,
-              fontWeight: "900",
-              letterSpacing: -0.8,
-              marginTop: 10,
-            }}
-          >
-            パッティング分析
-          </Text>
-          <Text style={{ color: STAGE.textMuted, fontSize: 15, lineHeight: 23, marginTop: 8 }}>
-            カードに書いて撮るだけ。{"\n"}どの距離・ラインで何打失っているかが分かる
-          </Text>
-        </View>
-
-        {/* 下部アクションドック */}
-        <View style={{ width: "100%", maxWidth: 440, paddingHorizontal: 22, paddingBottom: 24, gap: 12 }}>
-          {error && !sheetOpen && <ErrorBanner message={error} />}
-
-          {/* 1. Google ではじめる */}
+      <SafeAreaView style={{ flex: 1, justifyContent: "flex-end", alignItems: "center" }} edges={["top", "bottom"]}>
+        <View style={{ width: "100%", maxWidth: 440, paddingHorizontal: 24, paddingBottom: 16, gap: 4 }}>
+          {error && !sheetOpen && <ErrorBanner message={error} style={{ marginBottom: 10 }} />}
           <Pressable
             onPress={() => void handleGoogleLogin()}
             disabled={loading}
             accessibilityRole="button"
-            style={({ pressed }) => [
-              {
-                height: 54,
-                borderRadius: 27,
-                backgroundColor: "#FFFFFF",
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 10,
-                opacity: loading ? 0.7 : 1,
-                transform: [{ scale: pressed ? 0.98 : 1 }],
-              },
-              shadowLg,
-            ]}
+            style={({ pressed }) => ({ height: 56, borderRadius: 6, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", opacity: loading || pressed ? 0.8 : 1 })}
           >
-            <View
-              style={{
-                width: 24,
-                height: 24,
-                borderRadius: 12,
-                backgroundColor: "#F3F4F6",
-                alignItems: "center",
-                justifyContent: "center",
+            <Text style={{ color: "#111613", fontSize: 17, fontWeight: "600" }}>Googleではじめる</Text>
+          </Pressable>
+          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+            <Pressable
+              onPress={() => {
+                setError(null);
+                setMessage(null);
+                setSheetOpen(true);
               }}
+              disabled={loading}
+              accessibilityRole="button"
+              style={({ pressed }) => ({ minHeight: 50, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
             >
-              <Text style={{ fontSize: 15, fontWeight: "800", color: "#4285F4" }}>G</Text>
-            </View>
-            <Text style={{ color: "#121814", fontSize: 16, fontWeight: "800" }}>Googleではじめる</Text>
-          </Pressable>
-
-          {/* 2. メールでログイン / 新規登録（シートを開く） */}
-          <Pressable
-            onPress={() => {
-              setError(null);
-              setMessage(null);
-              setSheetOpen(true);
-            }}
-            disabled={loading}
-            accessibilityRole="button"
-            style={({ pressed }) => ({
-              height: 54,
-              borderRadius: 27,
-              backgroundColor: "rgba(255,255,255,0.14)",
-              borderWidth: 1,
-              borderColor: "rgba(255,255,255,0.28)",
-              alignItems: "center",
-              justifyContent: "center",
-              transform: [{ scale: pressed ? 0.98 : 1 }],
-            })}
-          >
-            <Text style={{ color: STAGE.text, fontSize: 16, fontWeight: "800" }}>
-              メールアドレスでログイン / 登録
-            </Text>
-          </Pressable>
-
-          {/* 3. デモ体験 */}
-          <Pressable
-            onPress={() => void setDemoMode(true)}
-            disabled={loading}
-            accessibilityRole="button"
-            style={({ pressed }) => ({
-              minHeight: 46,
-              alignItems: "center",
-              justifyContent: "center",
-              marginTop: 2,
-              opacity: pressed ? 0.7 : 1,
-            })}
-          >
-            <Text style={{ color: STAGE.one, fontSize: 15, fontWeight: "800" }}>
-              まずはデモで体験する（22ラウンド） →
-            </Text>
-          </Pressable>
+              <Text style={{ color: ON_GREEN, fontSize: 16 }}>メールでログイン</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => void setDemoMode(true)}
+              disabled={loading}
+              accessibilityRole="button"
+              style={({ pressed }) => ({ minHeight: 50, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
+            >
+              <Text style={{ color: ON_GREEN, fontSize: 16 }}>デモを見る</Text>
+            </Pressable>
+          </View>
         </View>
       </SafeAreaView>
 
@@ -241,9 +148,9 @@ export default function LoginScreen() {
                 width: "100%",
                 maxWidth: 480,
                 alignSelf: "center",
-                backgroundColor: colors.surface,
-                borderTopLeftRadius: 28,
-                borderTopRightRadius: 28,
+                backgroundColor: colors.background,
+                borderTopLeftRadius: 12,
+                borderTopRightRadius: 12,
                 paddingHorizontal: 24,
                 paddingTop: 12,
                 paddingBottom: 32,
@@ -255,7 +162,7 @@ export default function LoginScreen() {
             <View style={{ width: 38, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: "center", marginBottom: 16 }} />
 
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>
-              <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "900", letterSpacing: -0.3 }}>
+              <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>
                 {mode === "signin" ? "メールでログイン" : "アカウント作成"}
               </Text>
               <Pressable onPress={() => setSheetOpen(false)} accessibilityLabel="閉じる" style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center" }}>
@@ -263,41 +170,22 @@ export default function LoginScreen() {
               </Pressable>
             </View>
 
-            {/* モード切替 */}
-            <View
-              style={{
-                flexDirection: "row",
-                backgroundColor: colors.background,
-                borderRadius: 12,
-                padding: 4,
-                marginBottom: 18,
-              }}
-            >
-              {(["signin", "signup"] as Mode[]).map((m) => (
-                <Pressable
-                  key={m}
-                  onPress={() => {
-                    setMode(m);
-                    setMessage(null);
-                    setError(null);
-                  }}
-                  style={{
-                    flex: 1,
-                    minHeight: 38,
-                    borderRadius: 9,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: mode === m ? colors.primary : "transparent",
-                  }}
-                >
-                  <Text style={{ fontSize: 14, fontWeight: "800", color: mode === m ? colors.onPrimary : colors.muted }}>
-                    {m === "signin" ? "ログイン" : "新規登録"}
-                  </Text>
-                </Pressable>
-              ))}
+            <View style={{ marginBottom: 20 }}>
+              <Segmented
+                options={[
+                  { value: "signin", label: "ログイン" },
+                  { value: "signup", label: "新規登録" },
+                ]}
+                value={mode}
+                onChange={(m) => {
+                  setMode(m as Mode);
+                  setMessage(null);
+                  setError(null);
+                }}
+              />
             </View>
 
-            <Text style={{ fontSize: 13, fontWeight: "700", color: colors.muted, marginBottom: 6 }}>メールアドレス</Text>
+            <Text style={{ fontSize: 13, fontWeight: "400", color: colors.muted, marginBottom: 6 }}>メールアドレス</Text>
             <TextInput
               value={email}
               onChangeText={setEmail}
@@ -308,16 +196,16 @@ export default function LoginScreen() {
               autoComplete="email"
               style={{
                 minHeight: 48,
-                borderRadius: 14,
+                borderRadius: 6,
                 paddingHorizontal: 14,
                 fontSize: 16,
                 color: colors.foreground,
-                backgroundColor: colors.background,
+                backgroundColor: colors.surface,
                 marginBottom: 14,
               }}
             />
 
-            <Text style={{ fontSize: 13, fontWeight: "700", color: colors.muted, marginBottom: 6 }}>パスワード</Text>
+            <Text style={{ fontSize: 13, fontWeight: "400", color: colors.muted, marginBottom: 6 }}>パスワード</Text>
             <TextInput
               value={password}
               onChangeText={setPassword}
@@ -327,11 +215,11 @@ export default function LoginScreen() {
               autoComplete={mode === "signup" ? "new-password" : "current-password"}
               style={{
                 minHeight: 48,
-                borderRadius: 14,
+                borderRadius: 6,
                 paddingHorizontal: 14,
                 fontSize: 16,
                 color: colors.foreground,
-                backgroundColor: colors.background,
+                backgroundColor: colors.surface,
                 marginBottom: 18,
               }}
             />
@@ -339,7 +227,7 @@ export default function LoginScreen() {
             {error && <ErrorBanner message={error} style={{ marginBottom: 14 }} />}
 
             {message && (
-              <View style={{ backgroundColor: `${colors.success}1F`, borderRadius: 12, padding: 12, marginBottom: 14 }}>
+              <View style={{ backgroundColor: `${colors.success}1F`, borderRadius: 6, padding: 12, marginBottom: 14 }}>
                 <Text style={{ color: colors.foreground, fontSize: 14, lineHeight: 20 }}>{message}</Text>
               </View>
             )}
@@ -350,7 +238,7 @@ export default function LoginScreen() {
               style={({ pressed }) => [
                 {
                   height: 52,
-                  borderRadius: 26,
+                  borderRadius: 6,
                   backgroundColor: colors.primary,
                   alignItems: "center",
                   justifyContent: "center",
@@ -363,7 +251,7 @@ export default function LoginScreen() {
               {loading ? (
                 <ActivityIndicator color={colors.onPrimary} />
               ) : (
-                <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "800" }}>
+                <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "600" }}>
                   {mode === "signin" ? "ログイン" : "アカウント作成"}
                 </Text>
               )}

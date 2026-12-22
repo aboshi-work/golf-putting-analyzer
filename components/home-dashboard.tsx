@@ -1,17 +1,17 @@
-// ホーム画面（ネイティブアプリ調ダッシュボード）。
-//  - 3D グリーンのヒーローに「直近5Rの調子」を重ねる
-//  - クイック操作（撮影・印刷）をコンパクトに置き、中央＋タブからいつでも記録開始できる
-//  - いちばんの伸びしろと最近のラウンドを枠線レスカードで見せる
+// ホーム画面。
+//  - 上は画面幅いっぱいの深緑。ゴルフ場の 3D の上に「直近5ラウンドの損得」を細く大きな数字で出す
+//  - 下は白地。基本の数字 → 伸びしろ → 最近のラウンド
 import { useMemo } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
-import { GreenScene } from "@/components/green/green-scene";
-import { STAGE } from "@/components/green/green-types";
-import { useDivergingColors } from "@/components/analysis/charts";
-import { Card, formatStrokes } from "@/components/analysis/ui";
-import { IconSymbol } from "@/components/ui/icon-symbol";
+import { GolfHero } from "@/components/green/golf-hero";
+import { DEEP_GREEN, ON_GREEN, ON_GREEN_MUTED } from "@/components/green/golf-hero-shared";
+import { formatStrokes, useHeroNumber } from "@/components/analysis/ui";
+import { RoundRow } from "@/components/round/round-row";
+import { NUM_LIGHT } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
-import { shadowSm } from "@/lib/card-shadow";
 import {
   BASELINES,
   holeObservations,
@@ -42,7 +42,6 @@ type Props = {
 
 export function HomeDashboard({
   rounds,
-  profile,
   baseline,
   pendingSaves = 0,
   refreshing,
@@ -53,11 +52,12 @@ export function HomeDashboard({
   onOpenRounds,
   onOpenRound,
 }: Props) {
+  const heroNumber = useHeroNumber();
   const colors = useColors();
-  const pal = useDivergingColors();
+  const insets = useSafeAreaInsets();
   const { width: rawW } = useWindowDimensions();
   const screenW = rawW > 0 ? rawW : 390;
-  const contentW = Math.min(screenW, 760) - 32;
+  const contentW = Math.min(screenW, 760) - 48;
 
   const played = useMemo(
     () => rounds.filter((r) => r.holes.some((h) => h.totalPutts > 0)).sort((a, b) => b.date.localeCompare(a.date)),
@@ -74,255 +74,117 @@ export function HomeDashboard({
       threePuttsPerRound: holes.length ? (holes.filter((h) => h.total >= 3).length / holes.length) * 18 : 0,
       top: practicePriorities(all, baseline)[0] ?? null,
       bySg,
+      onePuttRate: holes.length ? (holes.filter((h) => h.total === 1).length / holes.length) * 100 : 0,
     };
   }, [played, baseline]);
 
-  const hour = new Date().getHours();
-  const greeting = hour < 11 ? "おはようございます" : hour < 18 ? "こんにちは" : "こんばんは";
-  const name = profile?.name ? `${profile.name}さん` : "ようこそ";
-  const heroH = Math.min(310, Math.max(252, contentW * 0.66));
+  const heroH = Math.min(460, Math.max(400, screenW * 1.08));
   const hasData = stats.recent.holes > 0;
 
   return (
     <ScrollView
-      contentContainerStyle={{ paddingBottom: 112, alignItems: "center" }}
+      contentContainerStyle={{ paddingBottom: 40, alignItems: "center" }}
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
     >
-      <View style={{ width: contentW, gap: 16, paddingTop: 10 }}>
-        {pendingSaves > 0 && (
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 10,
-              backgroundColor: `${colors.warning}1A`,
-              borderRadius: 16,
-              padding: 12,
-            }}
-          >
-            <IconSymbol name="flag.fill" size={18} color={colors.warning} />
-            <Text style={{ color: colors.foreground, fontSize: 14, flex: 1, lineHeight: 20 }}>
-              {`未送信の入力が${pendingSaves}ラウンド分あります。接続が戻ると自動で送信します（下に引いて再試行）。`}
+      <View style={{ width: screenW, height: heroH, backgroundColor: DEEP_GREEN, alignItems: "center", justifyContent: "flex-end" }}>
+        <GolfHero variant="home" width={screenW} height={heroH} label="グリーンの上を、ボールがカップへ転がっていく" />
+        <Svg pointerEvents="none" width={screenW} height={heroH} style={{ position: "absolute", left: 0, top: 0 }}>
+          <Defs>
+            <LinearGradient id="homeShade" x1="0.78" y1="0.3" x2="0.12" y2="0.92">
+              <Stop offset={0.12} stopColor={DEEP_GREEN} stopOpacity={0} />
+              <Stop offset={0.6} stopColor={DEEP_GREEN} stopOpacity={0.7} />
+              <Stop offset={1} stopColor={DEEP_GREEN} stopOpacity={0.92} />
+            </LinearGradient>
+          </Defs>
+          <Rect x={0} y={0} width={screenW} height={heroH} fill="url(#homeShade)" />
+        </Svg>
+        <View pointerEvents="none" style={{ width: contentW, paddingTop: insets.top, paddingBottom: 28 }}>
+          {hasData ? (
+            <>
+              <Text style={{ color: ON_GREEN, fontSize: 16, fontWeight: "600" }}>直近5ラウンドの損得</Text>
+              <View style={{ flexDirection: "row", alignItems: "baseline", gap: 10, marginTop: 4 }}>
+                <Text style={{ color: ON_GREEN, ...heroNumber }}>
+                  {formatStrokes(stats.recent.sgPer18)}
+                </Text>
+                <Text style={{ color: ON_GREEN, fontSize: 15 }}>打 / ラウンド</Text>
+              </View>
+              <Text style={{ color: ON_GREEN_MUTED, fontSize: 15, marginTop: 2 }}>{`${BASELINES[baseline].label}との差`}</Text>
+            </>
+          ) : (
+            <Text style={{ color: ON_GREEN, fontSize: 24, fontWeight: "600", lineHeight: 38 }}>
+              カードに書いて、撮るだけ。{"\n"}何打失っているかが分かります。
             </Text>
+          )}
+        </View>
+      </View>
+
+      <View style={{ width: contentW, paddingTop: 26 }}>
+        {pendingSaves > 0 && (
+          <Text style={{ color: colors.foreground, fontSize: 15, lineHeight: 24, borderLeftWidth: 2, borderLeftColor: colors.warning, paddingLeft: 12, marginBottom: 24 }}>
+            {`未送信の入力が${pendingSaves}ラウンド分あります。接続が戻ると自動で送信します（下に引いて再試行）。`}
+          </Text>
+        )}
+
+        {hasData && (
+          <View style={{ flexDirection: "row" }}>
+            <Stat label="パット数" value={stats.recent.actualPer18.toFixed(1)} />
+            <Stat label="1パット率" value={stats.onePuttRate.toFixed(0)} unit="%" />
+            <Stat label="3パット" value={stats.threePuttsPerRound.toFixed(1)} unit="回" />
           </View>
         )}
 
-        {/* ─── ヒーロー: 3D グリーン ─── */}
-        <View style={{ borderRadius: 26, overflow: "hidden", backgroundColor: STAGE.bgBottom }}>
-          <GreenScene mode="hero" height={heroH} radius={0} accessibilityLabel="グリーン上でボールが曲がりながらカップに入るアニメーション" />
-          <View pointerEvents="none" style={{ position: "absolute", left: 22, top: 20, maxWidth: "70%" }}>
-            <Text style={{ color: STAGE.textMuted, fontSize: 13, fontWeight: "700" }}>{greeting}</Text>
-            <Text
-              style={{
-                color: STAGE.text,
-                fontSize: 26,
-                fontWeight: "900",
-                marginTop: 2,
-                letterSpacing: -0.5,
-              }}
-              numberOfLines={1}
-            >
-              {name}
-            </Text>
-          </View>
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              left: 14,
-              right: 14,
-              bottom: 14,
-              paddingVertical: 12,
-              paddingHorizontal: 16,
-              borderRadius: 18,
-              backgroundColor: "rgba(7,19,12,0.78)",
-              borderWidth: 1,
-              borderColor: "rgba(243,239,228,0.12)",
-              flexDirection: "row",
-              alignItems: "flex-end",
-              gap: 14,
-            }}
-          >
-            {hasData ? (
-              <>
-                <HeroStat label={`直近5Rの損得（${BASELINES[baseline].short}比）`} value={formatStrokes(stats.recent.sgPer18)} unit="打/R" flex={1.45} />
-                <View style={{ width: 1, alignSelf: "stretch", backgroundColor: "rgba(243,239,228,0.14)" }} />
-                <HeroStat label="パット/R" value={stats.recent.actualPer18.toFixed(1)} />
-                <View style={{ width: 1, alignSelf: "stretch", backgroundColor: "rgba(243,239,228,0.14)" }} />
-                <HeroStat label="3パット/R" value={stats.threePuttsPerRound.toFixed(1)} />
-              </>
-            ) : (
-              <Text style={{ color: STAGE.text, fontSize: 15, lineHeight: 22, flex: 1 }}>
-                カードに記録して撮影するだけ。どの距離で何打失っているかが分かります。
-              </Text>
-            )}
-          </View>
-        </View>
-
-        {/* ─── クイックアクション（中央＋ボタンからも全機能を開ける） ─── */}
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <QuickAction icon="camera.fill" title="カードを撮影" note="OUT / IN 2枚" onPress={onScan} />
-          <QuickAction icon="printer.fill" title="カードを印刷" note="A4 二つ折り" onPress={onPrintCard} />
-        </View>
-
-        {/* ─── 今の練習テーマ ─── */}
         {stats.top && (
-          <Pressable
-            onPress={onOpenAnalytics}
-            accessibilityRole="button"
-            style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.985 : 1 }] })}
-          >
-            <Card>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent }} />
-                <Text style={{ color: colors.accent, fontSize: 13, fontWeight: "800" }}>いちばんの伸びしろ</Text>
-              </View>
-              <Text style={{ color: colors.foreground, fontSize: 21, fontWeight: "900", letterSpacing: -0.4, marginTop: 8 }}>
-                {stats.top.title}
-              </Text>
-              <Text style={{ color: colors.foreground, fontSize: 15, marginTop: 6, lineHeight: 23 }}>
-                {`1ラウンドあたり約${stats.top.strokesPer18.toFixed(1)}打。${stats.top.evidence}`}
-              </Text>
-              <Text style={{ color: colors.primary, fontSize: 14, fontWeight: "800", marginTop: 12 }}>
-                練習メニューと詳しい分析 →
-              </Text>
-            </Card>
+          <Pressable onPress={onOpenAnalytics} accessibilityRole="button" style={({ pressed }) => ({ paddingTop: 34, paddingBottom: 30, opacity: pressed ? 0.6 : 1 })}>
+            <Text style={{ color: colors.muted, fontSize: 14 }}>いちばんの伸びしろ</Text>
+            <Text style={{ color: colors.foreground, fontSize: 24, fontWeight: "600", marginTop: 4, lineHeight: 36 }}>{stats.top.title}</Text>
+            <Text style={{ color: colors.foreground, fontSize: 16, marginTop: 2, lineHeight: 26 }}>
+              {`1ラウンドあたり約${stats.top.strokesPer18.toFixed(1)}打`}
+            </Text>
+            <Text style={{ color: colors.primary, fontSize: 15, fontWeight: "600", marginTop: 12 }}>練習メニューを見る</Text>
           </Pressable>
         )}
 
-        {/* ─── 最近のラウンド ─── */}
-        <View style={{ gap: 10 }}>
-          <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: 4 }}>
-            <Text accessibilityRole="header" style={{ color: colors.foreground, fontSize: 19, fontWeight: "900", letterSpacing: -0.3 }}>
-              最近のラウンド
+        {rounds.length === 0 ? (
+          <View style={{ gap: 12 }}>
+            <Text style={{ color: colors.foreground, fontSize: 16, lineHeight: 27 }}>
+              まずカードを印刷して、次のラウンドで書いてください。書き終えたら撮影すると、自動で記録になります。
             </Text>
-            {played.length > 3 && (
-              <Pressable onPress={onOpenRounds} hitSlop={8} style={{ minHeight: 36, justifyContent: "center" }}>
-                <Text style={{ color: colors.primary, fontSize: 14, fontWeight: "800" }}>すべて見る →</Text>
-              </Pressable>
-            )}
+            <Pressable
+              onPress={onPrintCard}
+              accessibilityRole="button"
+              style={({ pressed }) => ({ minHeight: 54, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 })}
+            >
+              <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "600" }}>カードを印刷する</Text>
+            </Pressable>
+            <Pressable onPress={onScan} accessibilityRole="button" style={{ minHeight: 48, alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ color: colors.primary, fontSize: 16, fontWeight: "600" }}>書いたカードを撮影する</Text>
+            </Pressable>
           </View>
-
-          {rounds.length === 0 ? (
-            <Card style={{ alignItems: "center", paddingVertical: 28 }}>
-              <Text style={{ color: colors.foreground, fontWeight: "800", fontSize: 17 }}>まだラウンドがありません</Text>
-              <Text style={{ color: colors.muted, fontSize: 14, marginTop: 6, textAlign: "center", lineHeight: 21 }}>
-                下の「＋」ボタンからカードを印刷・撮影して始めましょう
-              </Text>
-            </Card>
-          ) : (
-            <Card padded={false}>
-              {rounds.slice(0, 3).map((r, idx) => {
-                const s = stats.bySg.get(r.id);
-                return (
-                  <Pressable
-                    key={r.id}
-                    onPress={() => onOpenRound(r.id)}
-                    accessibilityRole="button"
-                    style={({ pressed }) => ({
-                      paddingVertical: 15,
-                      paddingHorizontal: 18,
-                      borderTopWidth: idx === 0 ? 0 : 1,
-                      borderTopColor: colors.border,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 14,
-                      backgroundColor: pressed ? colors.background : "transparent",
-                    })}
-                  >
-                    <DateColumn date={r.date} />
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "800", lineHeight: 22 }}>
-                        {r.courseName}
-                      </Text>
-                      <Text style={{ color: colors.muted, fontSize: 13, marginTop: 3, lineHeight: 18 }}>
-                        {s ? `${s.putts}パット・${s.holes}H・3パット${s.threePutts}回` : "未入力"}
-                      </Text>
-                    </View>
-                    {s && (
-                      <View style={{ alignItems: "flex-end" }}>
-                        <Text style={{ color: s.sgPer18 >= 0 ? pal.gain : pal.loss, fontSize: 20, fontWeight: "900", fontVariant: ["tabular-nums"] }}>
-                          {formatStrokes(s.sgPer18)}
-                        </Text>
-                        <Text style={{ color: colors.muted, fontSize: 11, fontWeight: "700" }}>打/R</Text>
-                      </View>
-                    )}
-                  </Pressable>
-                );
-              })}
-            </Card>
-          )}
-        </View>
+        ) : (
+          <View>
+            {rounds.slice(0, 5).map((r) => (
+              <RoundRow key={r.id} compact round={r} sg={stats.bySg.get(r.id)} onPress={() => onOpenRound(r.id)} />
+            ))}
+            <Pressable onPress={onOpenRounds} accessibilityRole="button" style={{ minHeight: 54, justifyContent: "center", borderTopWidth: 1, borderTopColor: colors.border }}>
+              <Text style={{ color: colors.primary, fontSize: 15, fontWeight: "600" }}>すべてのラウンド</Text>
+            </Pressable>
+          </View>
+        )}
       </View>
     </ScrollView>
   );
 }
 
-function HeroStat({ label, value, unit, flex = 1 }: { label: string; value: string; unit?: string; flex?: number }) {
-  return (
-    <View style={{ flex }}>
-      <Text style={{ color: STAGE.textMuted, fontSize: 12, fontWeight: "600" }} numberOfLines={2}>
-        {label}
-      </Text>
-      <View style={{ flexDirection: "row", alignItems: "baseline", marginTop: 3 }}>
-        <Text style={{ color: STAGE.text, fontSize: 24, fontWeight: "900", fontVariant: ["tabular-nums"] }}>{value}</Text>
-        {unit ? <Text style={{ color: STAGE.textMuted, fontSize: 12, fontWeight: "600", marginLeft: 3 }}>{unit}</Text> : null}
-      </View>
-    </View>
-  );
-}
-
-function QuickAction({ icon, title, note, onPress }: { icon: "camera.fill" | "printer.fill"; title: string; note: string; onPress: () => void }) {
+function Stat({ label, value, unit }: { label: string; value: string; unit?: string }) {
   const colors = useColors();
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [
-        {
-          flex: 1,
-          backgroundColor: colors.surface,
-          borderRadius: 20,
-          paddingVertical: 14,
-          paddingHorizontal: 14,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 12,
-          transform: [{ scale: pressed ? 0.97 : 1 }],
-        },
-        shadowSm,
-      ]}
-    >
-      <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: `${colors.primary}16`, alignItems: "center", justifyContent: "center" }}>
-        <IconSymbol name={icon} size={20} color={colors.primary} />
+    <View style={{ flex: 1 }}>
+      <Text style={{ color: colors.muted, fontSize: 14 }}>{label}</Text>
+      <View style={{ flexDirection: "row", alignItems: "baseline", marginTop: 2 }}>
+        <Text style={{ color: colors.foreground, fontSize: 32, letterSpacing: -1.2, ...NUM_LIGHT }}>{value}</Text>
+        {unit ? <Text style={{ color: colors.foreground, fontSize: 14, marginLeft: 3 }}>{unit}</Text> : null}
       </View>
-      <View style={{ flex: 1 }}>
-        <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "800" }}>{title}</Text>
-        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 1 }}>{note}</Text>
-      </View>
-    </Pressable>
-  );
-}
-
-function DateColumn({ date }: { date: string }) {
-  const colors = useColors();
-  const d = new Date(`${date}T00:00:00`);
-  return (
-    <View
-      style={{
-        width: 46,
-        height: 46,
-        borderRadius: 14,
-        backgroundColor: colors.background,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <Text style={{ color: colors.muted, fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{`${d.getMonth() + 1}月`}</Text>
-      <Text style={{ color: colors.foreground, fontSize: 18, fontWeight: "900", marginTop: -2, fontVariant: ["tabular-nums"] }}>
-        {d.getDate()}
-      </Text>
     </View>
   );
 }

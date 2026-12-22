@@ -28,7 +28,7 @@ export default function GuideScreen() {
         <Pressable onPress={() => router.back()} accessibilityLabel="戻る" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
           <IconSymbol name="arrow.left" size={24} color={colors.foreground} />
         </Pressable>
-        <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 19, fontWeight: "700" }}>分析の見方</Text>
+        <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 19, fontWeight: "600" }}>分析の見方</Text>
       </View>
       <ScrollView contentContainerStyle={{ alignItems: "center", paddingBottom: 40 }}>
         <View style={{ width: contentW, gap: 22, paddingTop: 8 }}>
@@ -110,7 +110,7 @@ export default function GuideScreen() {
               ))}
             </View>
             <P>{`${BASELINES[baseline].label}：${BASELINES[baseline].note}。`}</P>
-            <View style={{ borderRadius: 14, borderWidth: 1, borderColor: colors.border, overflow: "hidden", marginTop: 8 }}>
+            <View style={{ borderRadius: 6, borderWidth: 1, borderColor: colors.border, overflow: "hidden", marginTop: 8 }}>
               <Row cells={["距離", "期待パット数", "1パット率"]} head />
               {TABLE_METERS.map((m) => (
                 <Row key={m} cells={[`${m}m`, expectedPutts(m, baseline).toFixed(2), `${baselineMakeRate(m, baseline).toFixed(0)}%`]} />
@@ -127,7 +127,7 @@ export default function GuideScreen() {
               ・傾斜（平/上/下）と曲がり（直/左/右）は分かる範囲で。1st が外れたら 短/長 に ✓{"\n"}
               ・計にそのホールの総パット数。4パット以上も書けます{"\n"}
               ・撮影はカードを開いて1枚ずつ（四隅の■を入れる）{"\n"}
-              ・記入例つきの「使い方・記入の仕方」は、カードの印刷ページ（プロフィール → カードを印刷）の3枚目にあります{"\n"}
+              ・記入例つきの「使い方・記入の仕方」は、カードの印刷ページ（撮影 → カードを印刷する）の3枚目にあります{"\n"}
               ・自分で書いたメモは、170×102mm（4.25×7インチ以内）のカードに書いてあればラウンド中に見てもかまいません（ゴルフ規則の解釈 4.3a/1）
             </P>
           </Section>
@@ -141,7 +141,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   const colors = useColors();
   return (
     <View style={{ gap: 8 }}>
-      <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 19, fontWeight: "700" }}>{title}</Text>
+      <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 19, fontWeight: "600" }}>{title}</Text>
       {children}
     </View>
   );
@@ -155,7 +155,7 @@ function P({ children }: { children: ReactNode }) {
 function Example({ children }: { children: ReactNode }) {
   const colors = useColors();
   return (
-    <View style={{ padding: 14, borderRadius: 14, backgroundColor: colors.surface, borderLeftWidth: 4, borderLeftColor: colors.accent }}>
+    <View style={{ padding: 14, borderRadius: 6, backgroundColor: colors.surface }}>
       <Text style={{ color: colors.foreground, fontSize: 15, lineHeight: 24 }}>{children}</Text>
     </View>
   );
@@ -168,7 +168,7 @@ function Row({ cells, head }: { cells: string[]; head?: boolean }) {
       {cells.map((c, i) => (
         <Text
           key={i}
-          style={{ flex: 1, paddingVertical: 8, paddingHorizontal: 10, textAlign: i === 0 ? "left" : "right", color: head ? colors.muted : colors.foreground, fontSize: 15, fontWeight: head ? "800" : "600", fontVariant: ["tabular-nums"] }}
+          style={{ flex: 1, paddingVertical: 8, paddingHorizontal: 10, textAlign: i === 0 ? "left" : "right", color: head ? colors.muted : colors.foreground, fontSize: 15, fontWeight: head ? "600" : "600", fontVariant: ["tabular-nums"] }}
         >
           {c}
         </Text>

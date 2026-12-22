@@ -33,6 +33,7 @@ describe("processCardPhoto (synthetic photos of card v4)", () => {
     ["card-v4-out-pen", 0],
     ["card-v4-in-pencil-180", 180],
     ["card-v4-out-rot90", 270],
+    ["card-v4-in-tilt", 0], // 向きキーを左上の■と取り違え、IN を OUT と読んでいた写真
   ];
 
   for (const [name, rotation] of cases) {
@@ -52,8 +53,8 @@ describe("processCardPhoto (synthetic photos of card v4)", () => {
         if (expected === undefined) {
           expect(m.hint, `${key} should be blank (${m.ratios.map((r) => r.toFixed(3))})`).toBeNull();
         } else if (styleOf(key) === "circle") {
-          // ○ は枠の外側を通るので画素では拾えないことがある。別の枠を選ばないことだけ保証
-          expect([expected, null, "unsure"]).toContain(m.hint);
+          // ○ は枠の外側の線から判定する
+          expect(m.hint, `${key} (circle)`).toBe(expected);
         } else {
           expect(m.hint, `${key} (${m.ratios.map((r) => r.toFixed(3))})`).toBe(expected);
         }

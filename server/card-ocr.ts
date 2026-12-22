@@ -39,6 +39,9 @@ const OCR_THINKING = (["minimal", "low", "medium", "high"].includes(process.env.
 /** 1回の読み（1モデル）の上限。Vercel の関数の上限（300秒）より十分短く */
 const OCR_PASS_TIMEOUT_MS = Number(process.env.OCR_PASS_TIMEOUT_MS ?? 60000);
 
+/** 片方のモデルが読み終えてから、もう片方を待つ上限。混雑で固まった側に全体が付き合わないため */
+const OCR_SECOND_PASS_GRACE_MS = Number(process.env.OCR_SECOND_PASS_GRACE_MS ?? 20000);
+
 const PUTT_SCHEMA = (withMiss: boolean, decimal: boolean) => ({
   type: "object",
   properties: {
@@ -230,9 +233,24 @@ export async function analyzeCard(input: AnalyzeCardInput): Promise<AnalyzeCardR
       p,
       new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`${label} timed out after ${OCR_PASS_TIMEOUT_MS / 1000}s`)), OCR_PASS_TIMEOUT_MS)),
     ]);
+  const primaryPass = withTimeout(runPass(), "primary");
+  const verifyPass = verifyModel ? withTimeout(runPass(verifyModel), "verify") : Promise.resolve(null);
+  // other が読めたら、そこから GRACE だけ待って打ち切る（other が失敗・空なら打ち切らずに待つ）
+  const boundedBy = (pass: Promise<OcrCard | null>, other: Promise<OcrCard | null>, label: string) =>
+    Promise.race([
+      pass,
+      new Promise<never>((_, reject) => {
+        other.then(
+          (card) => {
+            if (card) setTimeout(() => reject(new Error(`${label} was ${OCR_SECOND_PASS_GRACE_MS / 1000}s behind the other model`)), OCR_SECOND_PASS_GRACE_MS);
+          },
+          () => undefined,
+        );
+      }),
+    ]);
   const [primaryResult, verifyResult] = await Promise.allSettled([
-    withTimeout(runPass(), "primary"),
-    verifyModel ? withTimeout(runPass(verifyModel), "verify") : Promise.resolve(null),
+    boundedBy(primaryPass, verifyPass, "primary"),
+    boundedBy(verifyPass, primaryPass, "verify"),
   ]);
   // 片方が失敗しても読み取りは続けるが、原因を追えるようにログへ残す
   for (const [label, r] of [["primary", primaryResult], ["verify", verifyResult]] as const) {

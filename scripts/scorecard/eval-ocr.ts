@@ -5,6 +5,8 @@
  *
  * tests/fixtures/card-v4-*.png（+ 正解 .json）を読み取り、フィールドごとの正解率と
  * 「要確認」に上がったかどうかを表示する。誤読のうち要確認に上がらなかったもの（見逃し）が本当の問題。
+ *
+ * 写真は CONCURRENCY 枚ずつ並列に読む（既定 4）。FIXTURE_DIR で別の写真の組、NAMES の正規表現で絞り込み。
  */
 import "dotenv/config";
 import { readFileSync, readdirSync } from "node:fs";
@@ -22,11 +24,15 @@ const JPEG_Q = Number(process.env.JPEG_Q ?? 90);
 async function main() {
   const names = process.argv.slice(2).length
     ? process.argv.slice(2)
-    : readdirSync(FIXTURES).filter((f) => /^(card-v4|stress)-.*\.json$/.test(f)).map((f) => f.replace(/\.json$/, ""));
+    : readdirSync(FIXTURES).filter((f) => /^(card-v4|stress|hw)-.*\.json$/.test(f)).map((f) => f.replace(/\.json$/, ""));
   let total = 0;
   let correct = 0;
   let silentErrors = 0;
-  for (const name of names) {
+  let flaggedTotal = 0;
+  let numbers = 0;
+  let numbersOk = 0;
+  const evalOne = async (name: string) => {
+    const lines: string[] = [];
     const truthRaw = JSON.parse(readFileSync(path.join(FIXTURES, `${name}.json`), "utf8")) as { side: CardSide; fill: CardFill };
     const truth = fillToOcrCard(truthRaw.side, truthRaw.fill);
     const png = decodePng(readFileSync(path.join(FIXTURES, `${name}.png`)));
@@ -34,8 +40,8 @@ async function main() {
     const res = await analyzeCard({ base64: encodeJpegBase64(png, JPEG_Q) });
     const secs = ((Date.now() - started) / 1000).toFixed(1);
     if (!res.card) {
-      console.log(`${name}: 読み取り失敗`);
-      continue;
+      console.log(`${name}: 読み取り失敗（${res.reason}）`);
+      return;
     }
     const conflicts = new Set(res.conflicts);
     const errors: string[] = [];
@@ -43,6 +49,9 @@ async function main() {
     let ok = 0;
     const check = (p: string, got: unknown, want: unknown) => {
       n++;
+      const isNumber = /meters|total|date/.test(p);
+      if (isNumber) numbers++;
+      if (isNumber && got === want) numbersOk++;
       if (got === want) ok++;
       else {
         const flagged = conflicts.has(p) || [...conflicts].some((c) => p.startsWith(c));
@@ -67,11 +76,22 @@ async function main() {
     });
     total += n;
     correct += ok;
-    console.log(`\n${name}: ${ok}/${n} 正解 (${((ok / n) * 100).toFixed(1)}%) ${secs}秒 補正=${res.meta.rectified} 回転=${res.meta.rotation} 要確認=${res.conflicts.length}件 警告行=${Object.keys(res.warnings).length}`);
-    for (const e of errors) console.log("  ✗ " + e);
-    if (res.conflicts.length) console.log("  要確認: " + res.conflicts.join(", "));
-  }
-  console.log(`\n合計 ${correct}/${total} (${((correct / Math.max(1, total)) * 100).toFixed(1)}%)  要確認に出ない誤読: ${silentErrors}件`);
+    flaggedTotal += res.conflicts.length;
+    lines.push(`\n${name}: ${ok}/${n} 正解 (${((ok / n) * 100).toFixed(1)}%) ${secs}秒 回転=${res.meta.rotation} 要確認=${res.conflicts.length}件 警告行=${Object.keys(res.warnings).length}`);
+    for (const e of errors) lines.push("  ✗ " + e);
+    if (res.conflicts.length) lines.push("  要確認: " + res.conflicts.join(", "));
+    console.log(lines.join("\n"));
+  };
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Number(process.env.CONCURRENCY ?? 4) }, async () => {
+      while (next < names.length) {
+        const name = names[next++];
+        await evalOne(name).catch((e) => console.log(`${name}: エラー ${e instanceof Error ? e.message : e}`));
+      }
+    }),
+  );
+  console.log(`\n合計 ${correct}/${total} (${((correct / Math.max(1, total)) * 100).toFixed(1)}%)  数字だけ ${numbersOk}/${numbers}  要確認=${flaggedTotal}件  要確認に出ない誤読: ${silentErrors}件`);
 }
 
 main().catch((e) => {

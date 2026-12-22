@@ -52,7 +52,7 @@ export default function HomeScreen() {
   }, [loadData]);
 
   return (
-    <ScreenContainer>
+    <ScreenContainer edges={["left", "right"]}>
       <HomeDashboard
         rounds={rounds}
         profile={profile}

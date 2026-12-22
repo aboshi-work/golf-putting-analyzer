@@ -11,8 +11,9 @@
  */
 import {
   applyHomography,
-  findCornerMarkers,
+  findCornerMarkerCandidates,
   laplacianVariance,
+  refineMarkerCenter,
   rgbaToGray,
   solveHomography,
   warpPerspective,
@@ -25,9 +26,12 @@ import {
   CARD_H,
   CARD_W,
   DATE_BOXES,
+  GROUP_DIVIDERS,
   HEADER_BAND,
+  LINE_PITCH,
   MARKER_CENTERS,
   MARKER_RECT_ASPECT,
+  MARKER_SIZE,
   ORIENTATION_KEY,
   ROWS,
   ROW_COUNT,
@@ -90,37 +94,60 @@ function rotated180(r: MmRect): MmRect {
   return { x: CARD_W - r.x - r.w, y: CARD_H - r.y - r.h, w: r.w, h: r.h };
 }
 
-export function locateCard(gray: GrayImage): CardLocation | null {
-  const landscape = findCornerMarkers(gray, MARKER_RECT_ASPECT);
-  const portrait = findCornerMarkers(gray, 1 / MARKER_RECT_ASPECT);
-  let detection = landscape;
-  let base = 0;
-  if (portrait && (!landscape || portrait.score > landscape.score)) {
-    detection = portrait;
-    base = 1; // 写真上で縦長 = 90° か 270° 回っている
+/**
+ * 候補の四角形を印刷の目印と照らし合わせた点数（白い所の明るさ − 黒い所の明るさ。0〜255）。
+ *  黒: 四隅■の縁の内側・向きキー ／ 白: 四隅■の周り・向きキーを180°回した位置
+ * ■は 5mm、向きキーは 3mm なので、キーを角と取り違えた候補は「縁の内側」が白くなり点が下がる。
+ */
+function templateScore(gray: GrayImage, H: number[]): number {
+  const at = (x: number, y: number): number => {
+    const p = applyHomography(H, { x: x * PX_PER_MM, y: y * PX_PER_MM });
+    const px = Math.round(p.x);
+    const py = Math.round(p.y);
+    return px < 0 || py < 0 || px >= gray.width || py >= gray.height ? -1 : gray.data[py * gray.width + px];
+  };
+  let worst = 255;
+  const inner = MARKER_SIZE / 2 - 0.55;
+  const outer = MARKER_SIZE / 2 + 1;
+  for (const c of MARKER_CENTERS) {
+    let dark = 0;
+    let light = 0;
+    for (const [ux, uy] of [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]]) {
+      const d = at(c.x + ux * inner, c.y + uy * inner);
+      const l = at(c.x + ux * outer, c.y + uy * outer);
+      dark += d < 0 ? 255 : d;
+      light += Math.max(0, l);
+    }
+    // 4つのうち1つでも合わなければ失格にしたいので、平均でなく最低点を使う
+    worst = Math.min(worst, (light - dark) / 8);
   }
-  if (!detection) return null;
+  const key = sampleMean(gray, H, rotated180(ORIENTATION_KEY)) - sampleMean(gray, H, ORIENTATION_KEY);
+  return Math.min(worst, key);
+}
 
-  // 候補の2通り（k と k+2）で向きキーを調べ、キーが暗く反対側が白い方を採る
-  const candidates = [base, base + 2].map((k) => {
-    // 写真の角 (TL,TR,BR,BL) を shift 個ずらした並びをカードの TL,TR,BR,BL とみなす。
-    // shift = カードが時計回りに回っている量（90°単位）。例: 180° なら写真の BR がカードの TL
-    const shift = (4 - k) % 4;
-    const quad = rotateQuad(detection!.quad, shift);
-    const H = solveHomography(CANONICAL_MARKERS, quad);
-    if (!H) return null;
-    const key = sampleMean(gray, H, ORIENTATION_KEY);
-    const anti = sampleMean(gray, H, rotated180(ORIENTATION_KEY));
-    return { shift, quad, contrast: anti - key };
-  });
-  const valid = candidates.filter((c): c is NonNullable<typeof c> => c !== null);
-  if (valid.length === 0) return null;
-  valid.sort((a, b) => b.contrast - a.contrast);
-  const best = valid[0];
+export function locateCard(gray: GrayImage): CardLocation | null {
+  let best: { quad: Quad; shift: number; score: number; markerSize: number } | null = null;
+  // 写真上で縦長（0° か 180°）と横長（90° か 270°）の両方を調べる
+  for (const [aspect, base] of [[MARKER_RECT_ASPECT, 0], [1 / MARKER_RECT_ASPECT, 1]] as const) {
+    for (const cand of findCornerMarkerCandidates(gray, aspect, 24)) {
+      for (const k of [base, base + 2]) {
+        // 写真の角 (TL,TR,BR,BL) を shift 個ずらした並びをカードの TL,TR,BR,BL とみなす。
+        // shift = カードが時計回りに回っている量（90°単位）。例: 180° なら写真の BR がカードの TL
+        const shift = (4 - k) % 4;
+        const quad = rotateQuad(cand.quad, shift);
+        const H = solveHomography(CANONICAL_MARKERS, quad);
+        if (!H) continue;
+        const score = templateScore(gray, H);
+        if (!best || score > best.score) best = { quad, shift, score, markerSize: cand.markerSize };
+      }
+    }
+  }
+  if (!best) return null;
+  const { markerSize } = best;
   return {
-    quad: best.quad,
+    quad: best.quad.map((p) => refineMarkerCenter(gray, p, markerSize)) as Quad,
     rotation: (best.shift * 90) as CardLocation["rotation"],
-    orientationConfident: best.contrast > 40,
+    orientationConfident: best.score > 25,
   };
 }
 
@@ -133,6 +160,54 @@ export function rectifyCard(photo: RgbaImage, loc: CardLocation): RgbaImage | nu
 }
 
 // ─── 4〜5. 面と枠の判定 ─────────────────────────────────────────────────────
+
+/** 矩形の明るさの中央値。印刷の線は数えない。測れる画素が少なければ null */
+function paperMedian(gray: GrayImage, mask: Uint8Array, x0: number, y0: number, x1: number, y1: number): number | null {
+  const vals: number[] = [];
+  for (let y = Math.max(0, Math.round(y0)); y < Math.min(gray.height, Math.round(y1)); y++)
+    for (let x = Math.max(0, Math.round(x0)); x < Math.min(gray.width, Math.round(x1)); x++) {
+      const i = y * gray.width + x;
+      if (!mask[i]) vals.push(gray.data[i]);
+    }
+  if (vals.length < 12) return null;
+  vals.sort((a, b) => a - b);
+  return vals[vals.length >> 1];
+}
+
+/** 枠のすぐ外側の8か所の紙の明るさ。low = 2番目に暗い所、high = 2番目に明るい所（1か所はみ出した線があっても影響しない） */
+function surroundings(gray: GrayImage, r: PxRect): { low: number; high: number } | null {
+  if (gray.width !== CANONICAL_W || gray.height !== CANONICAL_H) return null;
+  const mask = getPrintedMask();
+  const g0 = 0.4 * PX_PER_MM;
+  const g1 = 1.1 * PX_PER_MM;
+  const v: number[] = [];
+  for (const k of [0, 0.55]) {
+    const xa = r.x + r.w * k;
+    const ya = r.y + r.h * k;
+    const xb = xa + r.w * 0.45;
+    const yb = ya + r.h * 0.45;
+    for (const m of [
+      paperMedian(gray, mask, xa, r.y - g1, xb, r.y - g0),
+      paperMedian(gray, mask, xa, r.y + r.h + g0, xb, r.y + r.h + g1),
+      paperMedian(gray, mask, r.x - g1, ya, r.x - g0, yb),
+      paperMedian(gray, mask, r.x + r.w + g0, ya, r.x + r.w + g1, yb),
+    ])
+      if (m !== null) v.push(m);
+  }
+  if (v.length < 4) return null;
+  v.sort((a, b) => a - b);
+  return { low: v[1], high: v[v.length - 2] };
+}
+
+/**
+ * 影の境目が枠にかかっていれば、暗い側の紙の明るさを返す（かかっていなければ null）。
+ * 明るい側を基準にすると、影に入った空欄が「塗りつぶし」に見えてしまうため。
+ * 48% より暗いのは影でなく、枠からはみ出した塗りつぶしのインク。
+ */
+function shadowedPaper(gray: GrayImage, r: PxRect): number | null {
+  const s = surroundings(gray, r);
+  return s && s.low < s.high * 0.75 && s.low > s.high * 0.48 ? s.low : null;
+}
 
 /** 枠の周囲（外側に広げた範囲）の明るい側の分位点 ≒ 紙の白さ */
 function localPaper(gray: GrayImage, r: PxRect): number {
@@ -163,9 +238,10 @@ function localPaper(gray: GrayImage, r: PxRect): number {
  * 枠の内側でインクとみなせる画素の割合。
  * 枠線を避けるため inset ぶん内側だけを見る。しきい値は周囲の紙の白さから決める（鉛筆対応）。
  */
-export function inkRatio(gray: GrayImage, r: PxRect, inset = 0.2): number {
-  const paper = localPaper(gray, r);
-  const threshold = paper - Math.max(32, paper * 0.2);
+export function inkRatio(gray: GrayImage, r: PxRect, inset = 0.2, soft = false): number {
+  const paper = shadowedPaper(gray, r) ?? (soft ? surroundings(gray, r)?.low : undefined) ?? localPaper(gray, r);
+  // soft: 光の反射や薄い鉛筆でほとんど見えない印を探すときの、ゆるいしきい値
+  const threshold = paper - (soft ? Math.max(9, paper * 0.05) : Math.max(32, paper * 0.2));
   const x0 = Math.max(0, Math.round(r.x + r.w * inset));
   const y0 = Math.max(0, Math.round(r.y + r.h * inset));
   const x1 = Math.min(gray.width, Math.round(r.x + r.w * (1 - inset)));
@@ -242,11 +318,113 @@ function darkFill(gray: GrayImage, r: MmRect): number {
   return inkRatio(gray, mmRectToPx(r), 0.25);
 }
 
-export function detectCardMarks(rectGray: GrayImage): CardMarks {
+// ─── ○で囲んだ印 ───────────────────────────────────────────────────────────
+
+const ALL_BOXES: MmRect[] = ROWS.flatMap((r) => [
+  ...r.puttFor, ...r.p1.dist, ...r.p1.ud, ...r.p1.lr, ...r.p1.miss, ...r.p2.dist, ...r.p2.ud, ...r.p2.lr, ...r.p3.dist, r.total,
+]);
+/** ○は1つだけがこれ以上つながっていて、同じ組のほかの枠が CIRCLE_OTHERS 以下のときに採用する（合成写真で ○はほぼ 0.67 以上、空欄は 0.33 以下） */
+const CIRCLE_ON = 0.6;
+const CIRCLE_OTHERS = 0.4;
+/** 枠の中の印がこれより薄いときは、隣の枠を囲む○の線がかかっただけかもしれないので○も調べる */
+const CIRCLE_CHECK_BELOW = 0.2;
+
+/** 印刷の線がある画素（枠線・区切り線に、にじみのぶんの幅を足したもの）。初回だけ作る */
+let printedMask: Uint8Array | null = null;
+function getPrintedMask(): Uint8Array {
+  if (printedMask) return printedMask;
+  const mask = new Uint8Array(CANONICAL_W * CANONICAL_H);
+  const paint = (x0: number, y0: number, x1: number, y1: number) => {
+    for (let y = Math.max(0, Math.round(y0 * PX_PER_MM)); y < Math.min(CANONICAL_H, Math.round(y1 * PX_PER_MM)); y++)
+      mask.fill(1, y * CANONICAL_W + Math.round(x0 * PX_PER_MM), y * CANONICAL_W + Math.round(x1 * PX_PER_MM));
+  };
+  const m = 0.42;
+  for (const b of ALL_BOXES) {
+    paint(b.x - m, b.y - m, b.x + b.w + m, b.y + m);
+    paint(b.x - m, b.y + b.h - m, b.x + b.w + m, b.y + b.h + m);
+    paint(b.x - m, b.y - m, b.x + m, b.y + b.h + m);
+    paint(b.x + b.w - m, b.y - m, b.x + b.w + m, b.y + b.h + m);
+  }
+  for (const r of ROWS) {
+    for (const x of GROUP_DIVIDERS) paint(x - m, r.band.y, x + m, r.band.y + r.band.h);
+    for (const k of [0, 1, 2]) paint(TABLE_RECT.x, r.band.y + LINE_PITCH * k - 0.35, TABLE_RECT.x + TABLE_RECT.w, r.band.y + LINE_PITCH * k + 0.35);
+  }
+  printedMask = mask;
+  return mask;
+}
+
+/**
+ * 枠を囲む○がどれだけ描かれているか（0〜1）。中心と半径を少しずつ動かし、円周のうち線がある割合の最大を取る。
+ * 印刷の線の上に来る点は数えない（枠線を○の一部と数えてしまうため）。
+ */
+export function circleCoverage(gray: GrayImage, box: MmRect): number {
+  if (gray.width !== CANONICAL_W || gray.height !== CANONICAL_H) return 0;
+  const mask = getPrintedMask();
+  const paper = localPaper(gray, mmRectToPx(box));
+  const threshold = paper - Math.max(24, paper * 0.15);
+  const cx0 = (box.x + box.w / 2) * PX_PER_MM;
+  const cy0 = (box.y + box.h / 2) * PX_PER_MM;
+
+  // 印刷の線を除いたインクが少なければ、○はない（ほとんどの空欄はここで終わる）
+  let ink = 0;
+  const reach = Math.round(4.8 * PX_PER_MM);
+  for (let y = Math.max(0, Math.round(cy0) - reach); y < Math.min(CANONICAL_H, cy0 + reach); y += 2)
+    for (let x = Math.max(0, Math.round(cx0) - reach); x < Math.min(CANONICAL_W, cx0 + reach); x += 2) {
+      const i = y * CANONICAL_W + x;
+      if (!mask[i] && gray.data[i] < threshold) ink++;
+    }
+  if (ink < 60) return 0; // 2画素おきなので 240px ≒ 線幅0.4mm で 6mm ぶん
+
+  const N = 32;
+  const step = 0.4 * PX_PER_MM;
+  let best = 0;
+  for (let dy = -3; dy <= 3; dy++)
+    for (let dx = -3; dx <= 3; dx++)
+      for (let r = 2.7 * PX_PER_MM; r <= 4.8 * PX_PER_MM; r += 0.3 * PX_PER_MM) {
+        const valid = [0, 0, 0, 0]; // 四分円ごとに数える（直線や✓の一部を○と間違えないように）
+        const hit = [0, 0, 0, 0];
+        for (let i = 0; i < N; i++) {
+          const c = Math.cos((i / N) * 2 * Math.PI);
+          const s = Math.sin((i / N) * 2 * Math.PI);
+          let seen = false;
+          let on = false;
+          // 手書きの○はいびつなので、内外に少し幅を持たせる
+          for (const e of [0, -3, 3]) {
+            const x = Math.round(cx0 + dx * step + c * (r + e));
+            const y = Math.round(cy0 + dy * step + s * (r + e));
+            if (x < 0 || y < 0 || x >= CANONICAL_W || y >= CANONICAL_H) continue;
+            const k = y * CANONICAL_W + x;
+            if (mask[k]) continue;
+            if (e === 0) seen = true;
+            if (gray.data[k] < threshold) on = true;
+          }
+          if (!seen) continue;
+          const quarter = Math.floor((i / N) * 4);
+          valid[quarter]++;
+          if (on) hit[quarter]++;
+        }
+        // 4つの四分円のうち、いちばん途切れている所の割合で評価する
+        if (valid.every((v) => v >= 3)) best = Math.max(best, Math.min(...hit.map((h, q) => h / valid[q])));
+      }
+  return best;
+}
+
+export function detectCardMarks(rectGray: GrayImage, blurry = false): CardMarks {
   const choice = (rects: MmRect[]): ChoiceMark => {
     const ratios = rects.map((r) => inkRatio(rectGray, mmRectToPx(r)));
     const hint = judgeChoice(ratios);
     const sorted = [...ratios].sort((a, b) => b - a);
+    if (!blurry && sorted[0] < CIRCLE_CHECK_BELOW) {
+      // ぼけた写真は印刷の枠線が太って○に見えるので、○は探さない
+      const circles = rects.map((r, i) => ({ v: circleCoverage(rectGray, r), i })).sort((a, b) => b.v - a.v);
+      if (circles[0].v >= CIRCLE_ON && circles[1].v <= CIRCLE_OTHERS) return { ratios, hint: circles[0].i, strong: true };
+    }
+    if (sorted[0] < MARK_ON && rects.every((r) => shadowedPaper(rectGray, mmRectToPx(r)) === null)) {
+      // 反射や薄い鉛筆でほとんど見えない印。同じ組のほかの枠がきれいなときだけ信じる
+      //（紙の汚れやムラなら、ほかの枠にも出る。影の境目は濃さの差と区別できないので使わない）
+      const soft = rects.map((r, i) => ({ v: inkRatio(rectGray, mmRectToPx(r), 0.2, true), i })).sort((a, b) => b.v - a.v);
+      if (soft[0].v >= 0.05 && soft[1].v <= soft[0].v * 0.15) return { ratios, hint: soft[0].i, strong: false };
+    }
     const strong =
       hint === null ? sorted[0] <= MARK_OFF * 0.6 : typeof hint === "number" ? sorted[0] >= 0.15 && (sorted[1] ?? 0) <= sorted[0] * 0.35 : false;
     return { ratios, hint, strong };
@@ -293,12 +471,13 @@ export function processCardPhoto(photo: RgbaImage): ProcessedCard | null {
   const image = rectifyCard(photo, location);
   if (!image) return null;
   const gray = rgbaToGray(image);
-  const marks = detectCardMarks(gray);
+  const variance = laplacianVariance(gray);
+  const isBlurry = variance < BLUR_VARIANCE_THRESHOLD;
+  const marks = detectCardMarks(gray, isBlurry);
   // 面コード（■□ / □■）が読めない = 別の四角をマークと取り違えた可能性が高い（角が画面外など）。
   // 誤った座標で枠を判定すると LLM の正しい読みを上書きしてしまうので、補正なしの扱いにする
   if (marks.side === null) return null;
-  const variance = laplacianVariance(gray);
-  return { image, gray, location, marks, blur: { variance, isBlurry: variance < BLUR_VARIANCE_THRESHOLD } };
+  return { image, gray, location, marks, blur: { variance, isBlurry } };
 }
 
 /** 行ごとの切り出し範囲（列見出しは別に切り出して各行の上に付ける） */

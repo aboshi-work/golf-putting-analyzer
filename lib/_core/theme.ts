@@ -1,4 +1,4 @@
-import { Platform } from "react-native";
+import { Platform, type TextStyle } from "react-native";
 
 import themeConfig from "@/theme.config";
 
@@ -86,3 +86,10 @@ export const Fonts = Platform.select({
 
 /** アプリ見出し用書体（モダンなネイティブアプリ調のサンセリフ） */
 export const SERIF_FONT = Fonts?.sans ?? "system-ui";
+
+/**
+ * 数字用の細い書体（Inter を数字と記号だけに絞ったもの。assets/fonts）。
+ * 40px 以上は NUM_THIN、20〜39px は NUM_LIGHT。それより小さい数字は読みやすさを優先して本文と同じ書体にする。
+ */
+export const NUM_THIN: TextStyle = { fontFamily: "NumThin", fontWeight: "400", fontVariant: ["tabular-nums"] };
+export const NUM_LIGHT: TextStyle = { fontFamily: "NumLight", fontWeight: "400", fontVariant: ["tabular-nums"] };

@@ -2,6 +2,7 @@ import "@/global.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useFonts } from "expo-font";
 import { useEffect, useMemo, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
@@ -80,6 +81,11 @@ function AppShell() {
 }
 
 export default function RootLayout() {
+  // 読み込みを待たずに表示する（起動画面の間に終わる）
+  useFonts({
+    NumThin: require("@/assets/fonts/NumThin.ttf"),
+    NumLight: require("@/assets/fonts/NumLight.ttf"),
+  });
   const initialInsets = initialWindowMetrics?.insets ?? DEFAULT_WEB_INSETS;
   const initialFrame = initialWindowMetrics?.frame ?? DEFAULT_WEB_FRAME;
 

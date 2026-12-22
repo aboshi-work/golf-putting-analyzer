@@ -104,7 +104,9 @@ function pick<T extends string>(v: unknown, allowed: readonly T[]): T | null {
 }
 
 function meters(v: unknown, max: number, decimals: boolean): number | null {
-  const n = num(v);
+  let n = num(v);
+  // 小数欄の「1.5」を小数点なしの 15 と返すことがある
+  if (decimals && n !== null && Number.isInteger(n) && n >= 10 && n <= 99) n /= 10;
   if (n === null || n <= 0 || n > max) return null;
   return decimals ? Math.round(n * 10) / 10 : Math.round(n);
 }
@@ -184,7 +186,7 @@ export function applyCardHints(card: OcrCard, hints: CardHints): { card: OcrCard
       if (cur !== null) conflicts.push(path);
       return cur;
     };
-    const digits = (path: string, cells: InkHint[], current: number | null): number | null => {
+    const digits = (path: string, cells: InkHint[], current: number | null, decimal = false): number | null => {
       const anyInk = cells.some((c) => c === true);
       const allBlank = cells.every((c) => c === false);
       if (allBlank && current !== null) {
@@ -192,6 +194,7 @@ export function applyCardHints(card: OcrCard, hints: CardHints): { card: OcrCard
         return null;
       }
       if (anyInk && current === null) conflicts.push(path);
+      if (current !== null && !digitsMatchInk(cells, current, decimal)) conflicts.push(path);
       return current;
     };
 
@@ -200,14 +203,28 @@ export function applyCardHints(card: OcrCard, hints: CardHints): { card: OcrCard
     next.p1.ud = choice(`${base}.p1.ud`, h.p1.ud, UD_OPTIONS, row.p1.ud);
     next.p1.lr = choice(`${base}.p1.lr`, h.p1.lr, LR_OPTIONS, row.p1.lr);
     next.p1.miss = choice(`${base}.p1.miss`, h.p1.miss, MISS_OPTIONS, row.p1.miss);
-    next.p2.meters = digits(`${base}.p2.meters`, h.p2.dist, row.p2.meters);
+    next.p2.meters = digits(`${base}.p2.meters`, h.p2.dist, row.p2.meters, true);
     next.p2.ud = choice(`${base}.p2.ud`, h.p2.ud, UD_OPTIONS, row.p2.ud);
     next.p2.lr = choice(`${base}.p2.lr`, h.p2.lr, LR_OPTIONS, row.p2.lr);
-    next.p3.meters = digits(`${base}.p3.meters`, h.p3.dist, row.p3.meters);
+    next.p3.meters = digits(`${base}.p3.meters`, h.p3.dist, row.p3.meters, true);
     next.total = digits(`${base}.total`, [h.total], row.total);
     return next;
   });
   return { card: { ...card, side: hints.side ?? card.side, rows }, conflicts: Array.from(new Set(conflicts)) };
+}
+
+/**
+ * 読んだ数字と「インクのある枠」が合っているか。2つのモデルが同じ読み間違いをしたときも気づける。
+ *  1st（整数2枠）: 両方にインク → 10 以上（[0][5] と書いた 5 は要確認に回る）、片方だけ → 9 以下
+ *  2nd / 3rd（整数部・小数部）: 小数部だけ → 1 未満、整数部だけ → ちょうどの整数
+ */
+export function digitsMatchInk(cells: InkHint[], value: number, decimal: boolean): boolean {
+  if (cells.length !== 2 || cells.includes("unsure")) return true;
+  const [a, b] = cells as [boolean, boolean];
+  if (!decimal) return a && b ? value >= 10 : value <= 9;
+  if (!a && b) return value < 1;
+  if (a && !b) return Number.isInteger(value);
+  return true;
 }
 
 /** 2つの読み（別モデル）で食い違ったフィールド */
@@ -275,6 +292,11 @@ export function validateRow(row: OcrRow): string[] {
     if (total >= 3 && recorded < 3) w.push(`計が${total}なのに 3rd の距離がありません`);
     if (recorded > total && total > 0) w.push(`計が${total}なのに ${recorded}打目まで記入があります`);
     if (total === 0 && recorded > 0) w.push("計が0なのにパットの記入があります");
+  }
+  // 傾斜か曲がりの片方だけ印がある → もう片方の薄い印を読み落とした可能性がある
+  for (const [k, name] of [["p1", "1st"], ["p2", "2nd"]] as const) {
+    if (row[k].ud !== null && row[k].lr === null) w.push(`${name} の曲がり（直・左・右）に印が見つかりません`);
+    if (row[k].ud === null && row[k].lr !== null) w.push(`${name} の傾斜（平・上・下）に印が見つかりません`);
   }
   if (row.p1.meters !== null && row.p2.meters !== null && row.p2.meters > row.p1.meters)
     w.push("2nd の距離が 1st より長くなっています");

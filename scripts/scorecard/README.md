@@ -11,5 +11,6 @@
 | `gen-fixtures.ts` | 手書き風に記入したカードを斜め・回転・照明ムラ付きで撮った「合成写真」と正解 JSON を `tests/fixtures/` に生成 |
 | `build-fewshot.ts` | OCR のお手本（記入済みカード画像＋正解）を `server/_core/card-fewshot.ts` に埋め込む |
 | `eval-ocr.ts` | 実際の Gemini で合成写真を読み、フィールドごとの正解率と「要確認に出ない誤読」を表示（課金あり） |
+| `gen-handwriting.ts` | 本物の手書き数字（MNIST）を貼った評価写真を作る。`npx tsx scripts/scorecard/gen-handwriting.ts <MNIST のフォルダ> <出力先>`。測るときは `FIXTURE_DIR=<出力先>` |
 
 レイアウトを変えたら上から順に全部やり直し、`npx vitest run` と `eval-ocr.ts` で確認する。

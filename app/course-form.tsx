@@ -92,7 +92,7 @@ export default function CourseFormScreen() {
             width: "100%",
             borderBottomWidth: 1,
             borderBottomColor: colors.border,
-            backgroundColor: colors.surface,
+            backgroundColor: colors.background,
             alignItems: "center",
           }}
         >
@@ -100,7 +100,7 @@ export default function CourseFormScreen() {
             <Pressable onPress={() => router.back()} accessibilityLabel="戻る" style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", marginLeft: -8 }}>
               <IconSymbol name="arrow.left" size={24} color={colors.foreground} />
             </Pressable>
-            <Text style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 19, fontWeight: "700" }}>
+            <Text style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 19, fontWeight: "600" }}>
               {isEditing ? "コース編集" : "コース登録"}
             </Text>
             <Pressable
@@ -108,7 +108,7 @@ export default function CourseFormScreen() {
               disabled={isSaving}
               style={{ minHeight: 36, paddingHorizontal: 14, borderRadius: 8, backgroundColor: colors.primary, justifyContent: "center", opacity: isSaving ? 0.6 : 1 }}
             >
-              <Text style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "800" }}>{isSaving ? "保存中..." : "保存"}</Text>
+              <Text style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "600" }}>{isSaving ? "保存中..." : "保存"}</Text>
             </Pressable>
           </View>
         </View>
@@ -120,7 +120,7 @@ export default function CourseFormScreen() {
             <Card>
               <View style={{ gap: 16 }}>
                 <View>
-                  <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "600", marginBottom: 6 }}>コース名 *</Text>
+                  <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400", marginBottom: 6 }}>コース名 *</Text>
                   <TextInput
                     value={name}
                     onChangeText={setName}
@@ -128,7 +128,7 @@ export default function CourseFormScreen() {
                     placeholderTextColor={colors.muted}
                     style={{
                       minHeight: 46,
-                      borderRadius: 10,
+                      borderRadius: 6,
                       borderWidth: 1,
                       borderColor: colors.border,
                       backgroundColor: colors.background,
@@ -140,7 +140,7 @@ export default function CourseFormScreen() {
                 </View>
 
                 <View>
-                  <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "600", marginBottom: 6 }}>所在地</Text>
+                  <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400", marginBottom: 6 }}>所在地</Text>
                   <TextInput
                     value={location}
                     onChangeText={setLocation}
@@ -148,7 +148,7 @@ export default function CourseFormScreen() {
                     placeholderTextColor={colors.muted}
                     style={{
                       minHeight: 46,
-                      borderRadius: 10,
+                      borderRadius: 6,
                       borderWidth: 1,
                       borderColor: colors.border,
                       backgroundColor: colors.background,
@@ -160,7 +160,7 @@ export default function CourseFormScreen() {
                 </View>
 
                 <View>
-                  <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "600", marginBottom: 8 }}>使用グリーン（A / B / ベント / 高麗 など）</Text>
+                  <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400", marginBottom: 8 }}>使用グリーン（A / B / ベント / 高麗 など）</Text>
                   {greens.length > 0 && (
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
                       {greens.map((green) => (
@@ -178,7 +178,7 @@ export default function CourseFormScreen() {
                             backgroundColor: colors.background,
                           }}
                         >
-                          <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: "700" }}>{green}</Text>
+                          <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: "400" }}>{green}</Text>
                           <Pressable onPress={() => removeGreen(green)} hitSlop={6} accessibilityLabel={`${green}を削除`}>
                             <IconSymbol name="xmark.circle.fill" size={16} color={colors.muted} />
                           </Pressable>
@@ -197,7 +197,7 @@ export default function CourseFormScreen() {
                       style={{
                         flex: 1,
                         minHeight: 46,
-                        borderRadius: 10,
+                        borderRadius: 6,
                         borderWidth: 1,
                         borderColor: colors.border,
                         backgroundColor: colors.background,
@@ -209,9 +209,9 @@ export default function CourseFormScreen() {
                     <Pressable
                       onPress={addGreen}
                       accessibilityLabel="グリーンを追加"
-                      style={{ paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" }}
+                      style={{ paddingHorizontal: 16, borderRadius: 6, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" }}
                     >
-                      <Text style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "800" }}>追加</Text>
+                      <Text style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "600" }}>追加</Text>
                     </Pressable>
                   </View>
                 </View>

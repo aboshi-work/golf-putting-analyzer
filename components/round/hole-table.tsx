@@ -54,12 +54,12 @@ export function HoleTable({
     { key: "t", label: "計", flex: 0.6 },
     { key: "sg", label: "損得", flex: 0.9 },
   ];
-  const head = { color: colors.muted, fontSize: 12, fontWeight: "800" as const, textAlign: "center" as const };
+  const head = { color: colors.muted, fontSize: 12, fontWeight: "600" as const, textAlign: "center" as const };
   return (
-    <View style={{ borderRadius: 16, borderWidth: 1, borderColor: colors.border, overflow: "hidden", backgroundColor: colors.surface }}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, paddingVertical: 10, backgroundColor: colors.background }}>
-        <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "900" }}>{title}</Text>
-        <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "700" }}>{played.length > 0 ? `${total}パット` : "未入力"}</Text>
+    <View>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 10 }}>
+        <Text style={{ color: colors.foreground, fontSize: 20, fontWeight: "600" }}>{title}</Text>
+        <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "400" }}>{played.length > 0 ? `${total}パット` : "未入力"}</Text>
       </View>
       <View style={{ flexDirection: "row", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border }}>
         {cols.map((c) => (
@@ -84,25 +84,25 @@ export function HoleTable({
               flexDirection: "row",
               alignItems: "center",
               minHeight: 48,
-              backgroundColor: pressed ? colors.background : i % 2 ? `${colors.background}88` : "transparent",
+              backgroundColor: pressed ? colors.border : i % 2 ? colors.surface : "transparent",
             })}
           >
-            <Text style={{ flex: 0.6, textAlign: "center", color: colors.foreground, fontSize: 16, fontWeight: "900" }}>{h.holeNumber}</Text>
-            <Text style={{ flex: 0.8, textAlign: "center", color: colors.foreground, fontSize: 14, fontWeight: "700" }}>{puttFor ? PUTT_FOR_CARD[puttFor] : ""}</Text>
+            <Text style={{ flex: 0.6, textAlign: "center", color: colors.foreground, fontSize: 16, fontWeight: "600" }}>{h.holeNumber}</Text>
+            <Text style={{ flex: 0.8, textAlign: "center", color: colors.foreground, fontSize: 14, fontWeight: "400" }}>{puttFor ? PUTT_FOR_CARD[puttFor] : ""}</Text>
             {cells.map((c, j) => (
               <View key={j} style={{ flex: [1.2, 1.1, 0.9][j], alignItems: "center" }}>
-                <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{c.main ? `${c.main}m` : ""}</Text>
+                <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "400", fontVariant: ["tabular-nums"] }}>{c.main ? `${c.main}m` : ""}</Text>
                 {c.sub ? <Text style={{ color: colors.muted, fontSize: 12 }}>{c.sub}</Text> : null}
               </View>
             ))}
-            <Text style={{ flex: 0.6, textAlign: "center", color: colors.foreground, fontSize: 17, fontWeight: "900" }}>{empty ? "·" : h.totalPutts}</Text>
+            <Text style={{ flex: 0.6, textAlign: "center", color: colors.foreground, fontSize: 17, fontWeight: "600" }}>{empty ? "·" : h.totalPutts}</Text>
             <Text
               style={{
                 flex: 0.9,
                 textAlign: "center",
                 color: sg == null ? colors.muted : sg >= 0 ? pal.gain : pal.loss,
                 fontSize: 14,
-                fontWeight: "800",
+                fontWeight: "600",
                 fontVariant: ["tabular-nums"],
               }}
             >

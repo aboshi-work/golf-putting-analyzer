@@ -203,7 +203,7 @@ export default function NewRoundScreen() {
             width: "100%",
             borderBottomWidth: 1,
             borderBottomColor: colors.border,
-            backgroundColor: colors.surface,
+            backgroundColor: colors.background,
             paddingHorizontal: 16,
             alignItems: "center",
           }}
@@ -212,12 +212,12 @@ export default function NewRoundScreen() {
             <Pressable onPress={() => router.back()} accessibilityLabel="戻る" style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", marginLeft: -8 }}>
               <IconSymbol name="arrow.left" size={24} color={colors.foreground} />
             </Pressable>
-            <Text style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 19, fontWeight: "700" }}>
+            <Text style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 19, fontWeight: "600" }}>
               {afterScan ? "ラウンドの情報" : edit ? "ラウンド情報を編集" : "新規ラウンド"}
             </Text>
             {afterScan ? (
               <Pressable onPress={() => router.replace(`/round/${edit}` as never)} accessibilityRole="button" style={{ minHeight: 36, justifyContent: "center" }}>
-                <Text style={{ color: colors.primary, fontSize: 15, fontWeight: "800" }}>あとで</Text>
+                <Text style={{ color: colors.primary, fontSize: 15, fontWeight: "600" }}>あとで</Text>
               </Pressable>
             ) : (
               <View style={{ width: 32, height: 32 }} />
@@ -228,7 +228,7 @@ export default function NewRoundScreen() {
         <ScrollView style={{ width: "100%" }} contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 18, paddingBottom: 32, alignItems: "center" }} keyboardShouldPersistTaps="handled">
           <View style={{ width: "100%", maxWidth: 688, gap: 16 }}>
             {afterScan && (
-              <View style={{ padding: 14, borderRadius: 12, backgroundColor: `${colors.primary}14`, borderWidth: 1, borderColor: `${colors.primary}33` }}>
+              <View style={{ padding: 14, borderRadius: 6, backgroundColor: colors.surface }}>
                 <Text style={{ color: colors.foreground, fontSize: 14, lineHeight: 20 }}>
                   カードの記録を保存しました。天気・グリーンの速さ・使ったパターを入れると、条件別の分析ができます（あとからラウンド画面で入れても大丈夫です）。
                 </Text>
@@ -241,9 +241,7 @@ export default function NewRoundScreen() {
                 accessibilityRole="button"
                 style={({ pressed }) => ({
                   padding: 14,
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor: colors.border,
+                  borderRadius: 6,
                   backgroundColor: colors.surface,
                   flexDirection: "row",
                   alignItems: "center",
@@ -253,10 +251,10 @@ export default function NewRoundScreen() {
               >
                 <IconSymbol name="camera.fill" size={20} color={colors.primary} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "700" }}>記入済みのカードが手元にある場合</Text>
+                  <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "400" }}>記入済みのカードが手元にある場合</Text>
                   <Text style={{ color: colors.muted, fontSize: 13, marginTop: 2 }}>撮影から始めて、コースやパターは後からでも入れられます</Text>
                 </View>
-                <Text style={{ color: colors.primary, fontSize: 14, fontWeight: "800" }}>撮影へ →</Text>
+                <Text style={{ color: colors.primary, fontSize: 14, fontWeight: "600" }}>撮影へ</Text>
               </Pressable>
             )}
 
@@ -267,7 +265,7 @@ export default function NewRoundScreen() {
                 {/* 日付 */}
                 <View style={{ gap: 8 }}>
                   <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                    <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "700" }}>プレー日</Text>
+                    <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400" }}>プレー日</Text>
                     <View style={{ flexDirection: "row", gap: 6 }}>
                       <QuickChip label="今日" active={date === today} onPress={() => setDate(today)} />
                       <QuickChip label="昨日" active={date === yesterday} onPress={() => setDate(yesterday)} />
@@ -280,7 +278,7 @@ export default function NewRoundScreen() {
                     placeholderTextColor={colors.muted}
                     style={{
                       minHeight: 46,
-                      borderRadius: 10,
+                      borderRadius: 6,
                       borderWidth: 1,
                       borderColor: colors.border,
                       backgroundColor: colors.background,
@@ -294,7 +292,7 @@ export default function NewRoundScreen() {
 
                 {/* コース */}
                 <View style={{ gap: 8 }}>
-                  <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "700" }}>コース *</Text>
+                  <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400" }}>コース *</Text>
                   {courses.length > 0 && (
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                       {courses.map((course) => {
@@ -308,14 +306,14 @@ export default function NewRoundScreen() {
                             style={{
                               minHeight: 38,
                               paddingHorizontal: 12,
-                              borderRadius: 9,
+                              borderRadius: 6,
                               borderWidth: 1,
-                              borderColor: active ? colors.primary : colors.border,
-                              backgroundColor: active ? colors.primary : colors.background,
+                              borderColor: active ? colors.foreground : colors.border,
+                              backgroundColor: active ? colors.foreground : colors.background,
                               justifyContent: "center",
                             }}
                           >
-                            <Text style={{ color: active ? colors.onPrimary : colors.foreground, fontSize: 14, fontWeight: active ? "800" : "600" }}>
+                            <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 14, fontWeight: active ? "600" : "600" }}>
                               {course.name}
                             </Text>
                           </Pressable>
@@ -333,7 +331,7 @@ export default function NewRoundScreen() {
                     placeholderTextColor={colors.muted}
                     style={{
                       minHeight: 46,
-                      borderRadius: 10,
+                      borderRadius: 6,
                       borderWidth: 1,
                       borderColor: colors.border,
                       backgroundColor: colors.background,
@@ -346,7 +344,7 @@ export default function NewRoundScreen() {
 
                 {/* 使用パター */}
                 <View style={{ gap: 8 }}>
-                  <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "700" }}>使用パター</Text>
+                  <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400" }}>使用パター</Text>
                   {putters.length > 0 ? (
                     <View style={{ gap: 8 }}>
                       {putters.map((putter) => {
@@ -360,19 +358,19 @@ export default function NewRoundScreen() {
                             style={{
                               minHeight: 46,
                               paddingHorizontal: 14,
-                              borderRadius: 10,
+                              borderRadius: 6,
                               borderWidth: 1,
-                              borderColor: active ? colors.primary : colors.border,
+                              borderColor: active ? colors.foreground : colors.border,
                               backgroundColor: active ? `${colors.primary}16` : colors.background,
                               flexDirection: "row",
                               alignItems: "center",
                               justifyContent: "space-between",
                             }}
                           >
-                            <Text style={{ color: active ? colors.primary : colors.foreground, fontSize: 15, fontWeight: active ? "800" : "600" }}>
+                            <Text style={{ color: active ? colors.foreground : colors.foreground, fontSize: 15, fontWeight: active ? "600" : "600" }}>
                               {`${putter.brandName} ${putter.productName}`}
                             </Text>
-                            <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "800" }}>
+                            <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "600" }}>
                               {LABELS.putterRanking[putter.ranking]}
                             </Text>
                           </Pressable>
@@ -382,16 +380,16 @@ export default function NewRoundScreen() {
                   ) : (
                     <Pressable
                       onPress={() => router.push("/putter-form" as never)}
-                      style={{ padding: 14, borderRadius: 10, borderWidth: 1, borderColor: colors.border, alignItems: "center" }}
+                      style={{ padding: 14, borderRadius: 6, borderWidth: 1, borderColor: colors.border, alignItems: "center" }}
                     >
-                      <Text style={{ color: colors.primary, fontSize: 14, fontWeight: "700" }}>+ パターを登録する</Text>
+                      <Text style={{ color: colors.primary, fontSize: 14, fontWeight: "600" }}>+ パターを登録する</Text>
                     </Pressable>
                   )}
                 </View>
 
                 {/* 芝とグリーンの速さ */}
                 <View style={{ gap: 8 }}>
-                  <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "700" }}>芝の種類</Text>
+                  <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400" }}>芝の種類</Text>
                   <OptionRow
                     options={(Object.keys(LABELS.grassType) as GrassType[]).map((g) => ({ value: g, label: LABELS.grassType[g] }))}
                     value={grassType}
@@ -400,7 +398,7 @@ export default function NewRoundScreen() {
                 </View>
 
                 <View style={{ gap: 8 }}>
-                  <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "700" }}>グリーンの速さ（スティンプ ft）</Text>
+                  <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400" }}>グリーンの速さ（スティンプ ft）</Text>
                   <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
                     {STIMP_PRESETS.map((s) => (
                       <QuickChip key={s} label={`${s}ft`} active={stimpmeter === s} onPress={() => setStimpmeter(s)} />
@@ -414,13 +412,13 @@ export default function NewRoundScreen() {
                       style={{
                         width: 82,
                         minHeight: 38,
-                        borderRadius: 9,
+                        borderRadius: 6,
                         borderWidth: 1,
                         borderColor: colors.border,
                         backgroundColor: colors.background,
                         paddingHorizontal: 10,
                         fontSize: 15,
-                        fontWeight: "700",
+                        fontWeight: "400",
                         textAlign: "center",
                         fontVariant: ["tabular-nums"],
                         color: colors.foreground,
@@ -440,7 +438,7 @@ export default function NewRoundScreen() {
                 style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
               >
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 18, fontWeight: "700" }}>
+                  <Text style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 18, fontWeight: "600" }}>
                     詳しい環境・種別（任意）
                   </Text>
                   <Text style={{ color: colors.muted, fontSize: 13, marginTop: 2 }}>
@@ -453,7 +451,7 @@ export default function NewRoundScreen() {
               {moreOpen && (
                 <View style={{ gap: 16, marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.border }}>
                   <View style={{ gap: 8 }}>
-                    <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "700" }}>ラウンド種別</Text>
+                    <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400" }}>ラウンド種別</Text>
                     <OptionRow
                       options={(Object.keys(LABELS.roundType) as RoundType[]).map((r) => ({ value: r, label: LABELS.roundType[r] }))}
                       value={roundType}
@@ -462,7 +460,7 @@ export default function NewRoundScreen() {
                   </View>
 
                   <View style={{ gap: 8 }}>
-                    <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "700" }}>競技形式</Text>
+                    <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400" }}>競技形式</Text>
                     <OptionRow
                       options={(Object.keys(LABELS.competitionFormat) as CompetitionFormat[]).map((f) => ({ value: f, label: LABELS.competitionFormat[f] }))}
                       value={competitionFormat}
@@ -471,7 +469,7 @@ export default function NewRoundScreen() {
                   </View>
 
                   <View style={{ gap: 8 }}>
-                    <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "700" }}>グリーンコンディション</Text>
+                    <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400" }}>グリーンコンディション</Text>
                     <OptionRow
                       options={(Object.keys(LABELS.greenCondition) as GreenCondition[]).map((c) => ({ value: c, label: LABELS.greenCondition[c] }))}
                       value={greenCondition}
@@ -481,7 +479,7 @@ export default function NewRoundScreen() {
 
                   <View style={{ flexDirection: "row", gap: 12 }}>
                     <View style={{ flex: 1, gap: 6 }}>
-                      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "700" }}>使用グリーン（OUT）</Text>
+                      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400" }}>使用グリーン（OUT）</Text>
                       {selectedCourse && selectedCourse.greens.length > 1 && (
                         <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
                           {selectedCourse.greens.map((g) => (
@@ -492,7 +490,7 @@ export default function NewRoundScreen() {
                       <SmallInput value={frontNineGreen} onChangeText={setFrontNineGreen} placeholder="A" />
                     </View>
                     <View style={{ flex: 1, gap: 6 }}>
-                      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "700" }}>使用グリーン（IN）</Text>
+                      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400" }}>使用グリーン（IN）</Text>
                       {selectedCourse && selectedCourse.greens.length > 1 && (
                         <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
                           {selectedCourse.greens.map((g) => (
@@ -505,7 +503,7 @@ export default function NewRoundScreen() {
                   </View>
 
                   <View style={{ gap: 8 }}>
-                    <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "700" }}>天気</Text>
+                    <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400" }}>天気</Text>
                     <OptionRow
                       options={(Object.keys(LABELS.weather) as Weather[]).map((w) => ({ value: w, label: LABELS.weather[w] }))}
                       value={weather}
@@ -514,7 +512,7 @@ export default function NewRoundScreen() {
                   </View>
 
                   <View style={{ gap: 8 }}>
-                    <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "700" }}>風速</Text>
+                    <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400" }}>風速</Text>
                     <OptionRow
                       options={(Object.keys(LABELS.windSpeed) as WindSpeed[]).map((w) => ({ value: w, label: LABELS.windSpeed[w] }))}
                       value={windSpeed}
@@ -524,15 +522,15 @@ export default function NewRoundScreen() {
 
                   <View style={{ flexDirection: "row", gap: 10 }}>
                     <View style={{ flex: 1, gap: 6 }}>
-                      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "700" }}>気温（℃）</Text>
+                      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400" }}>気温（℃）</Text>
                       <SmallInput value={temperature} onChangeText={setTemperature} placeholder="22" keyboardType="decimal-pad" />
                     </View>
                     <View style={{ flex: 1, gap: 6 }}>
-                      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "700" }}>刈り高（mm）</Text>
+                      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400" }}>刈り高（mm）</Text>
                       <SmallInput value={mowingHeight} onChangeText={setMowingHeight} placeholder="3.3" keyboardType="decimal-pad" />
                     </View>
                     <View style={{ flex: 1, gap: 6 }}>
-                      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "700" }}>硬さ</Text>
+                      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400" }}>硬さ</Text>
                       <SmallInput value={compaction} onChangeText={setCompaction} placeholder="22" keyboardType="decimal-pad" />
                     </View>
                   </View>
@@ -550,7 +548,7 @@ export default function NewRoundScreen() {
             width: "100%",
             borderTopWidth: 1,
             borderTopColor: colors.border,
-            backgroundColor: colors.surface,
+            backgroundColor: colors.background,
             paddingVertical: 12,
             paddingHorizontal: 16,
             alignItems: "center",
@@ -566,7 +564,7 @@ export default function NewRoundScreen() {
                   {
                     flex: 1,
                     minHeight: 50,
-                    borderRadius: 12,
+                    borderRadius: 6,
                     backgroundColor: colors.primary,
                     alignItems: "center",
                     justifyContent: "center",
@@ -575,7 +573,7 @@ export default function NewRoundScreen() {
                   shadowPrimary,
                 ]}
               >
-                <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "800" }}>
+                <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "600" }}>
                   {isSubmitting ? "保存中..." : "保存する"}
                 </Text>
               </Pressable>
@@ -589,7 +587,7 @@ export default function NewRoundScreen() {
                     flex: 1,
                     minHeight: 50,
                     paddingHorizontal: 12,
-                    borderRadius: 12,
+                    borderRadius: 6,
                     borderWidth: 1,
                     borderColor: colors.border,
                     backgroundColor: colors.background,
@@ -598,7 +596,7 @@ export default function NewRoundScreen() {
                     opacity: isSubmitting ? 0.6 : 1,
                   }}
                 >
-                  <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "800" }}>手入力へ</Text>
+                  <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "400" }}>手入力へ</Text>
                 </Pressable>
                 <Pressable
                   disabled={isSubmitting}
@@ -609,7 +607,7 @@ export default function NewRoundScreen() {
                       flex: 1.5,
                       minHeight: 50,
                       paddingHorizontal: 14,
-                      borderRadius: 12,
+                      borderRadius: 6,
                       backgroundColor: colors.primary,
                       flexDirection: "row",
                       gap: 8,
@@ -621,7 +619,7 @@ export default function NewRoundScreen() {
                   ]}
                 >
                   <IconSymbol name="camera.fill" size={18} color={colors.onPrimary} />
-                  <Text style={{ color: colors.onPrimary, fontSize: 15, fontWeight: "800" }}>
+                  <Text style={{ color: colors.onPrimary, fontSize: 15, fontWeight: "600" }}>
                     {isSubmitting ? "作成中..." : "保存して撮影へ"}
                   </Text>
                 </Pressable>
@@ -646,12 +644,12 @@ function QuickChip({ label, active, onPress }: { label: string; active: boolean;
         paddingHorizontal: 12,
         borderRadius: 8,
         borderWidth: 1,
-        borderColor: active ? colors.primary : colors.border,
-        backgroundColor: active ? colors.primary : colors.background,
+        borderColor: active ? colors.foreground : colors.border,
+        backgroundColor: active ? colors.foreground : colors.background,
         justifyContent: "center",
       }}
     >
-      <Text style={{ color: active ? colors.onPrimary : colors.foreground, fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+      <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 13, fontWeight: active ? "600" : "400", fontVariant: ["tabular-nums"] }}>
         {label}
       </Text>
     </Pressable>
@@ -681,14 +679,14 @@ function OptionRow<T extends string>({
             style={{
               minHeight: 40,
               paddingHorizontal: 14,
-              borderRadius: 9,
+              borderRadius: 6,
               borderWidth: 1,
-              borderColor: active ? colors.primary : colors.border,
-              backgroundColor: active ? colors.primary : colors.background,
+              borderColor: active ? colors.foreground : colors.border,
+              backgroundColor: active ? colors.foreground : colors.background,
               justifyContent: "center",
             }}
           >
-            <Text style={{ color: active ? colors.onPrimary : colors.foreground, fontSize: 14, fontWeight: active ? "800" : "600" }}>
+            <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 14, fontWeight: active ? "600" : "600" }}>
               {o.label}
             </Text>
           </Pressable>
@@ -719,7 +717,7 @@ function SmallInput({
       keyboardType={keyboardType}
       style={{
         minHeight: 42,
-        borderRadius: 9,
+        borderRadius: 6,
         borderWidth: 1,
         borderColor: colors.border,
         backgroundColor: colors.background,

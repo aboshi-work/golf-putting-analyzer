@@ -16,6 +16,8 @@ export type SideResult = {
   previewUri?: string;
   rectified: boolean;
   blurry: boolean;
+  /** 2つのモデルで読み比べできたか。false なら片方の読みだけなので、数字を見比べてもらう */
+  verified?: boolean;
 };
 
 let pending: { roundId?: string; results: SideResult[] } | null = null;

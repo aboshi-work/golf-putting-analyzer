@@ -1,21 +1,23 @@
 /**
  * 分析用のチャート（react-native-svg。Web とネイティブで共通）。
  *
- * - 得失（SG）は「青＝得・橙＝損」の発散配色（色覚特性シミュレーションで判別できる組み合わせ）。
- *   値は必ず符号付きの数字でも出すので、色だけに頼らない。
+ * - 得失（SG）は「得＝緑・損＝墨（棒は灰）」。色は1色に絞り、向きと符号付きの数字でも必ず分かるようにする。
  * - 線は 2px、点は 8px 以上。グリッドは控えめ。タップ（Web はホバーも）で詳細を表示。
  */
 import { useState, type ReactNode } from "react";
 import { Platform, Text, View } from "react-native";
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 
+import { NUM_LIGHT } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { formatStrokes } from "./ui";
 
 export function useDivergingColors() {
   const scheme = useColorScheme() ?? "light";
-  return scheme === "dark" ? { gain: "#4C93CC", loss: "#C9782A" } : { gain: "#2F78B5", loss: "#D07A22" };
+  return scheme === "dark"
+    ? { gain: "#86CFAA", loss: "#F1F4F2", lossBar: "#6F7B74" }
+    : { gain: "#0E4A34", loss: "#111613", lossBar: "#8A938D" };
 }
 
 /** チャートの上に出す詳細（タップ／ホバーで更新） */
@@ -23,7 +25,7 @@ function Readout({ children }: { children: ReactNode }) {
   const colors = useColors();
   return (
     <View style={{ minHeight: 22, marginBottom: 6 }}>
-      <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: "600" }} numberOfLines={2}>
+      <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: "400" }} numberOfLines={2}>
         {children}
       </Text>
     </View>
@@ -53,11 +55,11 @@ export function DivergingBars({ rows, unit = "打", width, digits = 2 }: { rows:
           const x = r.value >= 0 ? cx + 1 : cx - 1 - w;
           return (
             <G key={r.label}>
-              <SvgText x={0} y={y + 17} fill={colors.foreground} fontSize={13} fontWeight="600">
+              <SvgText x={0} y={y + 17} fill={colors.foreground} fontSize={13} fontWeight="400">
                 {r.label}
               </SvgText>
-              <Rect x={x} y={y + 5} width={Math.max(2, w)} height={rowH - 16} rx={4} fill={r.value >= 0 ? pal.gain : pal.loss} />
-              <SvgText x={width} y={y + 17} fill={colors.foreground} fontSize={13} fontWeight="800" textAnchor="end">
+              <Rect x={x} y={y + 7} width={Math.max(2, w)} height={rowH - 20} fill={r.value >= 0 ? pal.gain : pal.lossBar} />
+              <SvgText x={width} y={y + 17} fill={colors.foreground} fontSize={13} fontWeight="400" textAnchor="end">
                 {`${formatStrokes(r.value, digits)}`}
               </SvgText>
             </G>
@@ -107,18 +109,18 @@ export function MakeCurveChart({ points, width, baselineLabel }: { points: Curve
             <SvgText x={padL - 6} y={yOf(v) + 4} fill={colors.muted} fontSize={11} textAnchor="end">{`${v}`}</SvgText>
           </G>
         ))}
-        <Path d={basePath} stroke={colors.muted} strokeWidth={2} strokeDasharray="5 4" fill="none" />
-        {youPath ? <Path d={youPath} stroke={colors.primary} strokeWidth={2.5} fill="none" /> : null}
+        <Path d={basePath} stroke={colors.muted} strokeWidth={1.2} strokeDasharray="4 4" fill="none" />
+        {youPath ? <Path d={youPath} stroke={colors.primary} strokeWidth={1.6} fill="none" /> : null}
         {points.map((p, i) =>
           has[i] ? (
             <G key={p.label}>
-              <Line x1={xOf(i)} x2={xOf(i)} y1={yOf(p.high)} y2={yOf(p.low)} stroke={colors.primary} strokeOpacity={0.35} strokeWidth={3} strokeLinecap="round" />
-              <Circle cx={xOf(i)} cy={yOf(p.rate)} r={sel === i ? 7 : 5} fill={colors.primary} stroke={colors.surface} strokeWidth={2} />
+              <Line x1={xOf(i)} x2={xOf(i)} y1={yOf(p.high)} y2={yOf(p.low)} stroke={colors.primary} strokeOpacity={0.35} strokeWidth={1.5} />
+              <Circle cx={xOf(i)} cy={yOf(p.rate)} r={sel === i ? 6 : 4} fill={colors.primary} stroke={colors.background} strokeWidth={2} />
             </G>
           ) : null,
         )}
         {points.map((p, i) => (
-          <SvgText key={`l${i}`} x={xOf(i)} y={H - padB + 16} fill={colors.muted} fontSize={10} textAnchor="middle">
+          <SvgText key={`l${i}`} x={xOf(i)} y={H - padB + 16} fill={colors.muted} fontSize={11} textAnchor="middle">
             {p.short ?? p.label.replace("m", "")}
           </SvgText>
         ))}
@@ -192,15 +194,15 @@ export function TrendChart({ points, width, window = 5 }: { points: TrendPoint[]
             <SvgText x={padL - 6} y={yOf(v) + 4} fill={colors.muted} fontSize={11} textAnchor="end">{formatStrokes(v, 0)}</SvgText>
           </G>
         ))}
-        <Path d={rollPath} stroke={colors.foreground} strokeOpacity={0.75} strokeWidth={2} fill="none" />
+        <Path d={rollPath} stroke={colors.foreground} strokeOpacity={0.75} strokeWidth={1.4} fill="none" />
         {points.map((p, i) => (
           <Circle
             key={i}
             cx={xOf(i)}
             cy={yOf(p.value)}
-            r={sel === i ? 7 : 4.5}
-            fill={p.value >= 0 ? pal.gain : pal.loss}
-            stroke={colors.surface}
+            r={sel === i ? 6 : 4}
+            fill={p.value >= 0 ? pal.gain : pal.lossBar}
+            stroke={colors.background}
             strokeWidth={2}
           />
         ))}
@@ -252,35 +254,31 @@ export function LineHeatmap({
     <View>
       <View style={{ flexDirection: "row", marginLeft: labelW }}>
         {cols.map((c) => (
-          <Text key={c} style={{ width: cellW, textAlign: "center", color: colors.muted, fontSize: 13, fontWeight: "700" }}>
+          <Text key={c} style={{ width: cellW, textAlign: "center", color: colors.muted, fontSize: 13, fontWeight: "400" }}>
             {c}
           </Text>
         ))}
       </View>
       {rows.map((r, i) => (
-        <View key={r} style={{ flexDirection: "row", alignItems: "center", marginTop: 4 }}>
-          <Text style={{ width: labelW, color: colors.muted, fontSize: 13, fontWeight: "700" }}>{r}</Text>
+        <View key={r} style={{ flexDirection: "row", alignItems: "center", borderTopWidth: 1, borderTopColor: colors.border, marginTop: i === 0 ? 8 : 0 }}>
+          <Text style={{ width: labelW, color: colors.muted, fontSize: 13, fontWeight: "400" }}>{r}</Text>
           {cols.map((c, j) => {
             const cell = cells[i][j];
             const strength = cell.n > 0 ? Math.min(1, Math.abs(cell.value) / maxAbs) : 0;
-            const tint = cell.value >= 0 ? pal.gain : pal.loss;
+            const tint = cell.value >= 0 ? pal.gain : pal.lossBar;
             return (
               <View
                 key={c}
                 accessibilityLabel={`${r}・${c}: ${cell.n > 0 ? `${formatStrokes(cell.value, 2)}打/回、${cell.n}回` : "記録なし"}`}
                 style={{
-                  width: cellW - 4,
-                  marginHorizontal: 2,
+                  width: cellW,
                   height: cellH,
-                  borderRadius: 10,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: cell.n > 0 ? `${tint}${Math.round(24 + strength * 150).toString(16).padStart(2, "0")}` : colors.background,
-                  borderWidth: 1,
-                  borderColor: colors.border,
+                  backgroundColor: cell.n > 0 ? `${tint}${Math.round(strength * 90).toString(16).padStart(2, "0")}` : colors.background,
                 }}
               >
-                <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+                <Text style={{ color: colors.foreground, fontSize: 20, ...NUM_LIGHT }}>
                   {cell.n > 0 ? formatStrokes(cell.value, 2) : "–"}
                 </Text>
                 <Text style={{ color: colors.muted, fontSize: 12 }}>{cell.n > 0 ? `${cell.n}回` : ""}</Text>
@@ -300,13 +298,13 @@ export function SplitMeter({ left, right, leftLabel, rightLabel }: { left: numbe
   const lp = (left / total) * 100;
   return (
     <View>
-      <View style={{ flexDirection: "row", height: 14, borderRadius: 7, overflow: "hidden", gap: 2 }}>
+      <View style={{ flexDirection: "row", height: 8, gap: 2 }}>
         <View style={{ width: `${lp}%`, backgroundColor: colors.primary }} />
-        <View style={{ flex: 1, backgroundColor: colors.accent }} />
+        <View style={{ flex: 1, backgroundColor: colors.muted, opacity: 0.5 }} />
       </View>
       <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 6 }}>
-        <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: "700" }}>{`${leftLabel} ${lp.toFixed(0)}%`}</Text>
-        <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: "700" }}>{`${rightLabel} ${(100 - lp).toFixed(0)}%`}</Text>
+        <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: "400" }}>{`${leftLabel} ${lp.toFixed(0)}%`}</Text>
+        <Text style={{ color: colors.foreground, fontSize: 14, fontWeight: "400" }}>{`${rightLabel} ${(100 - lp).toFixed(0)}%`}</Text>
       </View>
     </View>
   );

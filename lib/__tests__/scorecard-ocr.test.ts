@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  digitsMatchInk,
   applyCardHints,
   cardDateToYmd,
   cardToHoles,
@@ -29,14 +30,27 @@ describe("normalizeOcrCard", () => {
     const c = normalizeOcrCard({
       side: "IN",
       date: "09/25",
-      rows: [{ puttFor: "Ba", p1: { meters: "8m", ud: "U", lr: "X" }, p2: { meters: 1.25 }, p3: { meters: 12 }, total: 2 }],
+      rows: [{ puttFor: "Ba", p1: { meters: "8m", ud: "U", lr: "X" }, p2: { meters: 1.25 }, p3: { meters: 12 }, total: 2 }, { p2: { meters: 10.5 } }],
     });
     expect(c.side).toBe("in");
     expect(c.date).toBe("0925");
     expect(c.rows).toHaveLength(9);
     expect(c.rows[0].p1).toMatchObject({ meters: 8, ud: "U", lr: null });
     expect(c.rows[0].p2.meters).toBe(1.3);
-    expect(c.rows[0].p3.meters).toBeNull(); // 9.9 を超える小数欄は読み違い
+    expect(c.rows[0].p3.meters).toBe(1.2); // 小数点の抜け（[1][2] を 12 と返す）は補う
+    expect(c.rows[1].p2.meters).toBeNull(); // 9.9 を超える小数欄は読み違い
+  });
+});
+
+describe("digitsMatchInk", () => {
+  it("compares the value with which digit boxes contain ink", () => {
+    expect(digitsMatchInk([true, true], 12, false)).toBe(true);
+    expect(digitsMatchInk([true, true], 2, false)).toBe(false);
+    expect(digitsMatchInk([false, true], 12, false)).toBe(false);
+    expect(digitsMatchInk([false, true], 0.5, true)).toBe(true);
+    expect(digitsMatchInk([false, true], 5, true)).toBe(false);
+    expect(digitsMatchInk([true, false], 2, true)).toBe(true);
+    expect(digitsMatchInk([true, "unsure"], 2, false)).toBe(true); // 判定できないときは口を出さない
   });
 });
 

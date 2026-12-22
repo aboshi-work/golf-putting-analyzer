@@ -29,6 +29,24 @@
 - オフライン保存キュー、距離別チャートのツアー目安、CSV エクスポート
 - （v2 の `scripts/ocr/`・`lib/ocr-layout.ts` は v3 で廃止）
 
+## 2026-12-22 UI の作り直しと読み取り精度（ブランチ feat/modern-ui-ocr、未プッシュ・本番未反映）
+
+- **UI（見本B「深緑と細い数字」に決定）**: 白地（ダークは黒地）＋罫線＋細く大きな数字。色は深緑1色（`theme.config.js`）、損は墨・棒は灰。warning は「要確認」専用
+  - 数字は `NUM_THIN`（40px以上）/ `NUM_LIGHT`（20〜39px）。Inter を数字だけに絞った書体（`assets/fonts/`）。太字は見出し・主要ボタン・リンクだけ
+  - **3D のゴルフ場**: `components/green/golf-scene-core.ts`（three.js。ボール・旗・芝・バンカー・林をその場で作る）。起動・ログイン・ホームで使う。
+    `golf-hero.web.tsx` は動的 import・画面外と裏のタブで停止・ホームは1回転がして停止。reduced-motion・3D 不可・ネイティブは静止画（`assets/images/golf-*.jpg`）。
+    **場面を変えたら静止画も作り直す**（quality: "high"・時刻 0）
+  - 分析: 固定タブ（概要・距離・ライン・条件）。上部は「全期間・HC15比　変更」の1行。グリーンマップは真上から見た図
+  - 下メニューは全幅の帯・文字だけ。中央の「撮影」は直接 `/scan-card`。手入力とカード印刷は撮影画面の下のリンク
+  - 撮影: OUT/IN を横並び。**Web は端末の標準カメラを開く**（ページ内カメラは解像度を指定できない。実機では未確認）
+  - 確認: ホールを開くと、その行の写真を切り抜いて表示（`components/scorecard/row-crop.tsx`）
+- **OCR**: 傾いた写真で向きキーを四隅■と取り違え、IN を OUT として読む不具合を修正（`locateCard` が候補を総当たり。再発防止は `card-v4-in-tilt`）。
+  ○囲み・影の境目・薄い印の判定、小数点抜けの補完、読んだ数字とインクのある枠の照合、傾斜／曲がりの片方だけ印がある行の警告を追加
+- AI の片方が固まったら、もう片方の読了から 20 秒で打ち切る（`OCR_SECOND_PASS_GRACE_MS`）。確認画面で「数字をすべて見比べて」と案内
+- 評価: 通常 366/366、悪条件 457/458（見逃し0）、手書き数字の合成写真 912/915（改修前 905/915、要確認 62→6件、見逃し 4→3件）。
+  手書き数字は `scripts/scorecard/gen-handwriting.ts`（MNIST。画像はリポジトリに入れない）
+- 画面確認の開発サーバーは `CI=1` を付けない（変更を監視せず、古い画面が出る）
+
 ## 2026-11-26 カード v4（ブランチ feature/card-v4）
 
 - **プロ・シングル向けに全項目を残したまま枠を約1.4倍**（チェック欄 3.8→5.4mm、数字 5.2→6.8mm）。1ホール2段（上段: 何のパット・1st / 下段: 計・2nd・3rd）
@@ -64,7 +82,7 @@
 - **データ**: putts に `missLength`（short/long）を追加 → `drizzle/0005_putts_miss_length.sql`（未適用）。
   `putts.result` は「このパットが入れば何のスコアか」（1ホール1回の「何のパット？」から自動で埋める。`lib/putting.ts`）
 - **分析**: ストロークス・ゲインド中心に作り直し（`lib/putting-stats.ts`、設計は `docs/ANALYTICS.md`）
-- **3D**: `components/green/green-scene.web.tsx`（three.js・動的 import・画面外で停止・reduced-motion 対応）、ネイティブは SVG
+- **3D**: 旧 `green-scene` は 2026-12-22 に廃止（いまは `golf-scene-core.ts`）
 - **デモモード**: ログイン画面「ログインせずにデモを見る」。`lib/demo-mode.ts`（メモリ上のストア）＋ `lib/demo-data.ts`。
   Supabase 停止中の画面確認にも使える（localStorage `putting_analyzer_demo_mode=1`）
 

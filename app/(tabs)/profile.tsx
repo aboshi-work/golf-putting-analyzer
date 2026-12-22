@@ -50,7 +50,7 @@ export default function ProfileScreen() {
   const colors = useColors();
   const { themeMode, setThemeMode } = useThemeContext();
   const { width: rawScreenW } = useWindowDimensions();
-  const contentW = Math.min(rawScreenW > 0 ? rawScreenW : 390, 760) - 32;
+  const contentW = Math.min(rawScreenW > 0 ? rawScreenW : 390, 760) - 48;
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [putters, setPutters] = useState<Putter[]>([]);
@@ -155,10 +155,10 @@ export default function ProfileScreen() {
   return (
     <ScreenContainer>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ alignItems: "center", paddingBottom: 112 }} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={{ alignItems: "center", paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           <View style={{ width: contentW, gap: 16, paddingTop: 14 }}>
-            <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 28, fontWeight: "700", letterSpacing: 0.2 }}>
-              プロフィール
+            <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 28, fontWeight: "600", letterSpacing: 0.2 }}>
+              設定
             </Text>
 
             {/* 基本情報 */}
@@ -182,7 +182,7 @@ export default function ProfileScreen() {
                       justifyContent: "center",
                     }}
                   >
-                    <Text style={{ color: isEditing ? colors.onPrimary : colors.primary, fontSize: 14, fontWeight: "700" }}>
+                    <Text style={{ color: isEditing ? colors.onPrimary : colors.primary, fontSize: 14, fontWeight: isEditing ? "600" : "400" }}>
                       {isEditing ? "保存" : "編集"}
                     </Text>
                   </Pressable>
@@ -234,10 +234,10 @@ export default function ProfileScreen() {
                       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                         <View style={{ flex: 1 }}>
                           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-                            <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "700" }}>
+                            <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "600" }}>
                               {`${putter.brandName} ${putter.productName}`}
                             </Text>
-                            <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "800" }}>
+                            <Text style={{ color: colors.accent, fontSize: 12, fontWeight: "600" }}>
                               {LABELS.putterRanking[putter.ranking]}
                             </Text>
                           </View>
@@ -272,9 +272,9 @@ export default function ProfileScreen() {
                   <Text style={{ color: colors.muted, fontSize: 14 }}>パターが登録されていません</Text>
                   <Pressable
                     onPress={() => router.push("/putter-form" as never)}
-                    style={{ borderRadius: 10, borderWidth: 1, borderColor: colors.primary, paddingHorizontal: 16, minHeight: 40, justifyContent: "center" }}
+                    style={{ borderRadius: 6, borderWidth: 1, borderColor: colors.primary, paddingHorizontal: 16, minHeight: 40, justifyContent: "center" }}
                   >
-                    <Text style={{ color: colors.primary, fontSize: 14, fontWeight: "700" }}>最初のパターを登録する</Text>
+                    <Text style={{ color: colors.primary, fontSize: 14, fontWeight: "600" }}>最初のパターを登録する</Text>
                   </Pressable>
                 </View>
               )}
@@ -300,7 +300,7 @@ export default function ProfileScreen() {
                     >
                       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                         <View style={{ flex: 1 }}>
-                          <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "700" }}>{course.name}</Text>
+                          <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "600" }}>{course.name}</Text>
                           {course.greens.length > 0 && (
                             <Text style={{ color: colors.muted, fontSize: 13, marginTop: 2 }}>
                               {`グリーン: ${course.greens.join(", ")}`}
@@ -347,7 +347,7 @@ export default function ProfileScreen() {
                 accessibilityRole="button"
                 style={({ pressed }) => ({
                   minHeight: 48,
-                  borderRadius: 12,
+                  borderRadius: 6,
                   backgroundColor: colors.primary,
                   flexDirection: "row",
                   alignItems: "center",
@@ -357,7 +357,7 @@ export default function ProfileScreen() {
                 })}
               >
                 <IconSymbol name="printer.fill" size={18} color={colors.onPrimary} />
-                <Text style={{ color: colors.onPrimary, fontSize: 15, fontWeight: "800" }}>カードを印刷する</Text>
+                <Text style={{ color: colors.onPrimary, fontSize: 15, fontWeight: "600" }}>カードを印刷する</Text>
               </Pressable>
             </Card>
 
@@ -370,7 +370,7 @@ export default function ProfileScreen() {
                 ))}
               </View>
               <Pressable onPress={() => router.push("/guide" as never)} style={{ minHeight: 40, justifyContent: "center", marginTop: 8 }}>
-                <Text style={{ color: colors.primary, fontSize: 14, fontWeight: "700" }}>分析の見方を読む →</Text>
+                <Text style={{ color: colors.primary, fontSize: 14, fontWeight: "600" }}>分析の見方を読む →</Text>
               </Pressable>
             </Card>
 
@@ -383,7 +383,7 @@ export default function ProfileScreen() {
                 accessibilityRole="button"
                 style={({ pressed }) => ({
                   minHeight: 46,
-                  borderRadius: 12,
+                  borderRadius: 6,
                   borderWidth: 1,
                   borderColor: colors.primary,
                   backgroundColor: `${colors.primary}12`,
@@ -395,7 +395,7 @@ export default function ProfileScreen() {
                 })}
               >
                 <IconSymbol name="list.bullet" size={18} color={colors.primary} />
-                <Text style={{ color: colors.primary, fontSize: 15, fontWeight: "700" }}>
+                <Text style={{ color: colors.primary, fontSize: 15, fontWeight: "600" }}>
                   {exportState === "busy" ? "書き出し中..." : "CSVでエクスポート"}
                 </Text>
               </Pressable>
@@ -414,7 +414,7 @@ export default function ProfileScreen() {
             <View style={{ gap: 10, marginTop: 4 }}>
               {showDeleteAllRoundsConfirm ? (
                 <Card style={{ borderColor: colors.error }}>
-                  <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "700", textAlign: "center" }}>
+                  <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "600", textAlign: "center" }}>
                     全ラウンドデータを削除しますか？
                   </Text>
                   <Text style={{ color: colors.muted, fontSize: 14, textAlign: "center", marginTop: 6, lineHeight: 20 }}>
@@ -424,16 +424,16 @@ export default function ProfileScreen() {
                     <Pressable
                       onPress={() => setShowDeleteAllRoundsConfirm(false)}
                       disabled={isDeletingAllRounds}
-                      style={{ flex: 1, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" }}
+                      style={{ flex: 1, minHeight: 44, borderRadius: 6, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" }}
                     >
-                      <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "600" }}>キャンセル</Text>
+                      <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "400" }}>キャンセル</Text>
                     </Pressable>
                     <Pressable
                       onPress={() => void handleConfirmDeleteAllRounds()}
                       disabled={isDeletingAllRounds}
-                      style={{ flex: 1, minHeight: 44, borderRadius: 10, backgroundColor: colors.error, alignItems: "center", justifyContent: "center", opacity: isDeletingAllRounds ? 0.6 : 1 }}
+                      style={{ flex: 1, minHeight: 44, borderRadius: 6, backgroundColor: colors.error, alignItems: "center", justifyContent: "center", opacity: isDeletingAllRounds ? 0.6 : 1 }}
                     >
-                      <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "700" }}>{isDeletingAllRounds ? "削除中..." : "全て削除"}</Text>
+                      <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "600" }}>{isDeletingAllRounds ? "削除中..." : "全て削除"}</Text>
                     </Pressable>
                   </View>
                 </Card>
@@ -443,21 +443,21 @@ export default function ProfileScreen() {
 
               {showLogoutConfirm ? (
                 <Card>
-                  <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "700", textAlign: "center" }}>
+                  <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "600", textAlign: "center" }}>
                     {isDemo ? "デモを終了しますか？" : "ログアウトしますか？"}
                   </Text>
                   <View style={{ flexDirection: "row", gap: 10, marginTop: 14 }}>
                     <Pressable
                       onPress={() => setShowLogoutConfirm(false)}
-                      style={{ flex: 1, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" }}
+                      style={{ flex: 1, minHeight: 44, borderRadius: 6, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" }}
                     >
-                      <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "600" }}>キャンセル</Text>
+                      <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "400" }}>キャンセル</Text>
                     </Pressable>
                     <Pressable
                       onPress={() => void handleLogout()}
-                      style={{ flex: 1, minHeight: 44, borderRadius: 10, backgroundColor: colors.error, alignItems: "center", justifyContent: "center" }}
+                      style={{ flex: 1, minHeight: 44, borderRadius: 6, backgroundColor: colors.error, alignItems: "center", justifyContent: "center" }}
                     >
-                      <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "700" }}>{isDemo ? "デモを終了" : "ログアウト"}</Text>
+                      <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "600" }}>{isDemo ? "デモを終了" : "ログアウト"}</Text>
                     </Pressable>
                   </View>
                 </Card>
@@ -490,7 +490,7 @@ function InfoRow({ label, value, first }: { label: string; value: string; first?
       }}
     >
       <Text style={{ color: colors.muted, fontSize: 15 }}>{label}</Text>
-      <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{value}</Text>
+      <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "400", fontVariant: ["tabular-nums"] }}>{value}</Text>
     </View>
   );
 }
@@ -511,7 +511,7 @@ function FieldInput({
   const colors = useColors();
   return (
     <View>
-      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "600", marginBottom: 6 }}>{label}</Text>
+      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: "400", marginBottom: 6 }}>{label}</Text>
       <TextInput
         value={value}
         onChangeText={onChangeText}
@@ -521,7 +521,7 @@ function FieldInput({
         returnKeyType="done"
         style={{
           minHeight: 44,
-          borderRadius: 10,
+          borderRadius: 6,
           borderWidth: 1,
           borderColor: colors.border,
           backgroundColor: colors.background,
@@ -544,15 +544,15 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
         flexDirection: "row",
         alignItems: "center",
         gap: 4,
-        minHeight: 34,
-        paddingHorizontal: 12,
-        borderRadius: 8,
+        minHeight: 40,
+        paddingHorizontal: 14,
+        borderRadius: 6,
         backgroundColor: colors.primary,
         opacity: pressed ? 0.85 : 1,
       })}
     >
       <IconSymbol name="plus" size={16} color={colors.onPrimary} />
-      <Text style={{ color: colors.onPrimary, fontSize: 13, fontWeight: "800" }}>{label}</Text>
+      <Text style={{ color: colors.onPrimary, fontSize: 13, fontWeight: "600" }}>{label}</Text>
     </Pressable>
   );
 }
@@ -563,7 +563,7 @@ function IconAction({ icon, label, color, onPress }: { icon: "pencil" | "trash.f
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={{ width: 38, height: 38, alignItems: "center", justifyContent: "center", borderRadius: 8 }}
+      style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 8 }}
     >
       <IconSymbol name={icon} size={19} color={color} />
     </Pressable>
@@ -578,9 +578,7 @@ function DangerButton({ icon, label, onPress }: { icon: "trash.fill" | "rectangl
       accessibilityRole="button"
       style={({ pressed }) => ({
         minHeight: 50,
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: colors.border,
+        borderRadius: 6,
         backgroundColor: colors.surface,
         flexDirection: "row",
         alignItems: "center",
@@ -590,7 +588,7 @@ function DangerButton({ icon, label, onPress }: { icon: "trash.fill" | "rectangl
       })}
     >
       <IconSymbol name={icon} size={18} color={colors.error} />
-      <Text style={{ color: colors.error, fontSize: 15, fontWeight: "700" }}>{label}</Text>
+      <Text style={{ color: colors.error, fontSize: 15, fontWeight: "600" }}>{label}</Text>
     </Pressable>
   );
 }
