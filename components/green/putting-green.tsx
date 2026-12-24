@@ -86,13 +86,21 @@ export function PuttingGreen({
   );
 }
 
+/** Pressable を押した位置（部品の左上から）。Web のクリックには locationX が無く、offsetX で届く */
+export function pressPoint(e: { nativeEvent: object }): { x: number; y: number } {
+  const n = e.nativeEvent as { locationX?: number; locationY?: number; offsetX?: number; offsetY?: number };
+  return { x: n.locationX ?? n.offsetX ?? NaN, y: n.locationY ?? n.offsetY ?? NaN };
+}
+
 /** 距離の輪の目盛り。球筋や点より上に重ねる */
-export function RingLabels({ scale, rings }: { scale: GreenScale; rings: number[] }) {
-  const a = -Math.PI * 0.62; // 線の集まる縦横を避けて、左上の斜めに置く
+export function RingLabels({ scale, rings, below }: { scale: GreenScale; rings: number[]; /** 左上に数字を出す画面では、左下の斜めに置く */ below?: boolean }) {
+  const a = -Math.PI * (below ? 0.3 : 0.62); // 線の集まる縦横を避けて、左の斜めに置く
   return (
     <G>
-      {rings.map((m) => {
+      {rings.map((m, k) => {
         const r = ratioOfMeters(m, scale.max) * scale.radius;
+        // 小さいグリーンでは文字どうしが重なるので、外側から1つおきに出す
+        if (scale.radius < 120 && (rings.length - 1 - k) % 2 === 1) return null;
         const x = scale.cx + Math.sin(a) * r;
         const y = scale.cy + Math.cos(a) * r + 4;
         return (

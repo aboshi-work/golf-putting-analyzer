@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 
 import { GolfHero } from "@/components/green/golf-hero";
 import { DEEP_GREEN, ON_GREEN } from "@/components/green/golf-hero-shared";
@@ -29,7 +29,7 @@ type Mode = "signin" | "signup";
 
 /**
  * スタート画面（ゴルフ場の 3D）。
- * 最初からメール入力欄を出さず、Google / メールシート / デモ体験の3導線だけを置く。
+ * 最初からメール入力欄を出さず、Google / メールシート / 紹介動画 / デモ体験の導線だけを置く。
  */
 export default function LoginScreen() {
   const colors = useColors();
@@ -37,6 +37,7 @@ export default function LoginScreen() {
   const screenW = rawW > 0 ? rawW : 390;
   const screenH = rawH > 0 ? rawH : 844;
 
+  const router = useRouter();
   const { mail } = useLocalSearchParams<{ mail?: string }>();
   const [sheetOpen, setSheetOpen] = useState(mail === "1"); // 招待画面の「メールでログイン」から来たとき
   const [mode, setMode] = useState<Mode>("signin");
@@ -111,7 +112,14 @@ export default function LoginScreen() {
               accessibilityRole="button"
               style={({ pressed }) => ({ minHeight: 50, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
             >
-              <Text style={{ color: ON_GREEN, fontSize: 16 }}>メールでログイン</Text>
+              <Text style={{ color: ON_GREEN, fontSize: screenW < 350 ? 14 : 16 }}>メールでログイン</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => router.push("/intro" as never)}
+              accessibilityRole="button"
+              style={({ pressed }) => ({ minHeight: 50, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
+            >
+              <Text style={{ color: ON_GREEN, fontSize: screenW < 350 ? 14 : 16 }}>紹介動画</Text>
             </Pressable>
             <Pressable
               onPress={() => void setDemoMode(true)}
@@ -119,7 +127,7 @@ export default function LoginScreen() {
               accessibilityRole="button"
               style={({ pressed }) => ({ minHeight: 50, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
             >
-              <Text style={{ color: ON_GREEN, fontSize: 16 }}>デモを見る</Text>
+              <Text style={{ color: ON_GREEN, fontSize: screenW < 350 ? 14 : 16 }}>デモを見る</Text>
             </Pressable>
           </View>
         </View>

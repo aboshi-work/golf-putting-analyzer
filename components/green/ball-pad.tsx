@@ -18,17 +18,18 @@ const LR = { straight: "まっすぐ", left: "左に曲がる", right: "右に�
 
 export function BallPad({
   width,
+  height,
   stroke,
   putt,
   onPlace,
 }: {
   width: number;
+  height: number;
   /** 何打目か（1〜3）。2打目からは近いので、寄った縮尺にする */
   stroke: number;
   putt: PuttEntry;
   onPlace: (meters: number, line: Pick<PuttEntry, "lineUD" | "lineLR">) => void;
 }) {
-  const height = Math.min(width > 600 ? 400 : 300, Math.round(width * 0.78));
   const max = stroke === 1 ? 20 : 6;
   const rings = stroke === 1 ? [2, 5, 10, 20] : [0.5, 1.5, 3, 6];
   const scale = greenScale(width, height, max);
@@ -83,10 +84,10 @@ export function BallPad({
                       <Text style={{ color: ON_TURF, fontSize: 46, lineHeight: 52, letterSpacing: -2, ...shadow, ...NUM_LIGHT }}>{`${meters}`}</Text>
                       <Text style={{ color: ON_TURF, fontSize: 17, marginLeft: 3, ...shadow }}>m</Text>
                     </View>
-                    {line ? <Text style={{ color: ON_TURF, fontSize: 14, fontWeight: "600", ...shadow }}>{line}</Text> : null}
+                    {line ? <Text style={{ color: ON_TURF, fontSize: 16, fontWeight: "600", ...shadow }}>{line}</Text> : null}
                   </>
                 ) : (
-                  <Text style={{ color: ON_TURF, fontSize: 16, fontWeight: "600", lineHeight: 24, marginTop: 6, ...shadow }}>{"打った場所を\n押す"}</Text>
+                  <Text style={{ color: ON_TURF, fontSize: 18, fontWeight: "600", lineHeight: 26, marginTop: 6, ...shadow }}>{`${stroke === 1 ? "1打目" : `${stroke}打目`}を打った\n場所を押す`}</Text>
                 )}
               </View>
               {at && (
@@ -98,7 +99,7 @@ export function BallPad({
           }
         >
           {at && <Line x1={at.x} y1={at.y} x2={scale.cx} y2={scale.cy} stroke={ON_TURF} strokeOpacity={0.85} strokeWidth={1.6} strokeDasharray="2 5" strokeLinecap="round" />}
-          <RingLabels scale={scale} rings={rings} />
+          <RingLabels scale={scale} rings={rings} below />
         </PuttingGreen>
       </View>
     </View>

@@ -351,6 +351,14 @@ export default function ProfileScreen() {
               )}
             </Card>
 
+            {/* 使い方 */}
+            <Card>
+              <SectionTitle title="使い方の動画" subtitle="記録・カードの撮影・振り返り・分析の4本。どれも30秒以内です。" />
+              <Pressable onPress={() => router.push("/tutorial" as never)} accessibilityRole="button" style={({ pressed }) => ({ minHeight: 48, justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+                <Text style={{ color: colors.primary, fontSize: 16, fontWeight: "600" }}>使い方の動画を見る</Text>
+              </Pressable>
+            </Card>
+
             {/* パッティングカード */}
             <Card>
               <SectionTitle

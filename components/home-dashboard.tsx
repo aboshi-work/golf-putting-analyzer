@@ -42,6 +42,7 @@ type Props = {
   onOpenRound: (id: string, hole?: number) => void;
   onStartRound: () => void;
   onContinueRound: (id: string, hole: number) => void;
+  onOpenTutorial: () => void;
   onExitDemo?: () => void;
 };
 
@@ -59,6 +60,7 @@ export function HomeDashboard({
   onOpenRound,
   onStartRound,
   onContinueRound,
+  onOpenTutorial,
 }: Props) {
   const heroNumber = useHeroNumber();
   const colors = useColors();
@@ -153,6 +155,14 @@ export function HomeDashboard({
             style={({ pressed }) => ({ minHeight: 56, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary, marginBottom: 28, opacity: pressed ? 0.85 : 1 })}
           >
             <Text style={{ color: colors.onPrimary, fontSize: 17, fontWeight: "600" }}>{open ? `続きを入力（${openHole}番から）` : "ラウンドを始める"}</Text>
+          </Pressable>
+        )}
+
+        {/* 慣れるまでの間だけ。いつでも設定から見られる */}
+        {(isDemo || rounds.length < 3) && (
+          <Pressable onPress={onOpenTutorial} accessibilityRole="button" style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border, marginBottom: 28, opacity: pressed ? 0.6 : 1 })}>
+            <Text style={{ color: colors.primary, fontSize: 16, fontWeight: "600" }}>使い方の動画を見る</Text>
+            <Text style={{ color: colors.muted, fontSize: 15 }}>4本・各30秒以内</Text>
           </Pressable>
         )}
 

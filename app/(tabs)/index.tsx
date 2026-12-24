@@ -69,6 +69,7 @@ export default function HomeScreen() {
         onOpenRound={(id, hole) => router.push(`/round/${id}${hole ? `?hole=${hole}` : ""}` as never)}
         onStartRound={() => router.push("/new-round?mode=live" as never)}
         onContinueRound={(id, hole) => router.push(`/hole-input/${id}?hole=${hole}` as never)}
+        onOpenTutorial={() => router.push("/tutorial" as never)}
         onExitDemo={() => void setDemoMode(false)}
       />
     </ScreenContainer>

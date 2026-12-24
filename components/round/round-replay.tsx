@@ -7,7 +7,7 @@ import { AccessibilityInfo, Animated, Easing, Pressable, ScrollView, Text, View 
 import { Circle, G, Path, Text as SvgText } from "react-native-svg";
 
 import { formatStrokes } from "@/components/analysis/ui";
-import { Ball, ON_TURF, PuttingGreen, RingLabels, SideLabels, greenScale } from "@/components/green/putting-green";
+import { Ball, ON_TURF, PuttingGreen, RingLabels, SideLabels, greenScale, pressPoint } from "@/components/green/putting-green";
 import { NUM_LIGHT } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
 import { puttTrack, type TrackLeg } from "@/lib/green-geometry";
@@ -88,11 +88,12 @@ export function RoundReplay({ holes, width, initialHole }: { holes: HoleObs[]; w
   };
   const step = (d: 1 | -1) => choose(items[(at + d + items.length) % items.length].n);
 
-  const pressGreen = (e: { nativeEvent: { locationX: number; locationY: number } }) => {
+  const pressGreen = (e: { nativeEvent: object }) => {
     if (current) return choose(current.n);
+    const pos = pressPoint(e);
     let best: { n: number; d: number } | null = null;
     for (const m of markers) {
-      const d = Math.hypot(m.x - e.nativeEvent.locationX, m.y - e.nativeEvent.locationY);
+      const d = Math.hypot(m.x - pos.x, m.y - pos.y);
       if (d < 30 && (!best || d < best.d)) best = { n: m.n, d };
     }
     if (best) choose(best.n);

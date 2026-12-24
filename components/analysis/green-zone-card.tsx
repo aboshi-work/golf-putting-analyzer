@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { G, Path, Text as SvgText } from "react-native-svg";
 
-import { ON_TURF, PuttingGreen, RingLabels, SideLabels, greenScale, type GreenScale } from "@/components/green/putting-green";
+import { ON_TURF, PuttingGreen, RingLabels, SideLabels, greenScale, pressPoint, type GreenScale } from "@/components/green/putting-green";
 import { NUM_LIGHT } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
 import { ratioOfMeters, sectorOfAngle } from "@/lib/green-geometry";
@@ -37,8 +37,10 @@ export function GreenZoneCard({ zones, width, baselineShort }: { zones: GreenZon
   const selected = zones.find((z) => z.key === picked) ?? worst ?? best;
   if (zones.every((z) => z.putts === 0)) return null;
 
-  const onPress = (e: { nativeEvent: { locationX: number; locationY: number } }) => {
-    const spot = scale.toSpot(e.nativeEvent.locationX, e.nativeEvent.locationY);
+  const onPress = (e: { nativeEvent: object }) => {
+    const pos = pressPoint(e);
+    if (!Number.isFinite(pos.x + pos.y)) return; // キーボードで押したときは位置が無い
+    const spot = scale.toSpot(pos.x, pos.y);
     const band = SG_BANDS.find((b) => spot.meters >= b.min && spot.meters < b.max)!;
     setPicked(zones.find((z) => z.sector === sectorOfAngle(spot.angle) && z.band === band)!.key);
   };

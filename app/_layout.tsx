@@ -44,6 +44,7 @@ function AuthGuard() {
     const isPublicRoute =
       currentRoute === "login" ||
       currentRoute === "oauth" ||
+      currentRoute === "intro" ||
       currentRoute === "invite";
 
     if (!session && !isPublicRoute) {
