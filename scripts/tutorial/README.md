@@ -17,4 +17,12 @@
      - `PHOTOS=写真 node <このフォルダ>/record.mjs アドレス 録画 scan`
 4. 合成: `python3 scripts/tutorial/compose.py 場面 録画 出力 live`（scan / replay / analysis も同じ）。後ろに秒を付けると、その時刻の絵だけを書く
 5. mp4 を `assets/video/tutorial-*.mp4`、一覧に出す絵を `assets/images/tutorial-*.webp` に置く。秒数や手順が変わったら `lib/tutorials.ts` も直す
-6. 紹介動画（`app/intro.tsx`）: `python3 scripts/tutorial/promo.py 場面 録画 出力` → `intro.mp4` を `assets/video/`、始まりの絵を `assets/images/intro.webp` に置く。どの録画の何秒を使うかは `SHOTS`、字幕は `SAYS`。録り直して時刻がずれたら `SHOTS` も直す
+
+## 紹介動画（`app/intro.tsx`、ゴルフ中継風の1本）
+
+使い方の動画とは別の作り。カメラと球が動く場面を1コマずつ描き、芝の上の線と数字を重ねる。黒い帯と太字は使わない（「ださい」と言われてやめた）。
+
+1. 線: `npx tsx scripts/tutorial/lines.ts 線.json`。デモの記録から、いちばん損している向きをオレンジにする。**画面に出る割合（34回中8回＝24%）が変わったら、`promo.py` の文字も直す**
+2. スマホの中: 録画（上の 3 の `replay`）の 7.0 秒からを、時計の帯を足して 1170×2532 の連番 `画面/0001.png`〜（24コマ/秒・約4.7秒分）にする
+3. 場面: `HERO_ASSETS=素材 PUTTS=線.json SCREENS=画面 GLOW=1.7 blender -b -P scripts/tutorial/film.py -- 種類 場面/種類 1-200 40 80`（種類は line / sky / phone / cup。M4 で合わせて約1時間。途中で止めても続きから描ける。`1-200/12 10 25` で粗い試し描き）
+4. つなぐ: `python3 scripts/tutorial/promo.py 場面 使い方の動画の場面 録画 出力`（後ろに秒を付けると、その時刻の絵だけ）→ `intro.mp4` を `assets/video/`、始まりの絵を `assets/images/intro.webp` に置く

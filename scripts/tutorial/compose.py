@@ -128,13 +128,13 @@ SOUND = {  # 名前: (最大値, 波形)
     'done': (0.28, mix([(0, 1, ring([(784, .8, .16), (1568, .2, .08)], .7)), (.12, 1, ring([(1175, .8, .22), (2350, .15, .1)], .9))], 1.1)),
 }
 SOUND = {n: x * peak / np.abs(x).max() for n, (peak, x) in SOUND.items()}  # 音の大きさは、最大値でそろえる
-def export(name, end, draw, sounds):
+def export(name, end, draw, sounds, fps=FPS, rate='2500k'):
     """絵（draw(秒)）と効果音（[(秒, 名前)]）を 出力/name.mp4 にする"""
     track = np.zeros(int(end * RATE) + 2 * RATE)
     for t, n in sounds: i = int(t * RATE); x = SOUND[n]; track[i:i + len(x)] += x
     track = track[:int(end * RATE)]; print('音の最大', round(float(np.abs(track).max()), 2)); wav = f'{OUT}/{name}.wav'
     with wave.open(wav, 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE); w.writeframes((track.clip(-.98, .98) * 32767).astype('<i2').tobytes())
-    ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-i', wav, '-c:v', 'libx264', '-preset', 'slow', '-crf', '26', '-maxrate', '2500k', '-bufsize', '5000k', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', '-shortest', f'{OUT}/{name}.mp4'], stdin=subprocess.PIPE)
-    for i in range(int(end * FPS)): ff.stdin.write(draw(i / FPS).tobytes())
+    ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(fps), '-i', '-', '-i', wav, '-c:v', 'libx264', '-preset', 'slow', '-crf', '26', '-maxrate', rate, '-bufsize', '5000k', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart', '-shortest', f'{OUT}/{name}.mp4'], stdin=subprocess.PIPE)
+    for i in range(int(end * fps + 1e-6)): ff.stdin.write(draw(i / fps).tobytes())
     ff.stdin.close(); assert ff.wait() == 0; print(name, f'{end:.1f}秒', f'{os.path.getsize(f"{OUT}/{name}.mp4") / 1e6:.1f}MB')
 if __name__ == '__main__': export(NAME, END, draw, INTRO_SOUNDS + [(e['t'] + INTRO_S, e['name']) for e in events if e['type'] == 'sound'])
