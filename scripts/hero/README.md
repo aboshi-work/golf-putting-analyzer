@@ -16,3 +16,10 @@ Blender（Cycles）で描いた 3D を、動画と静止画にしてアプリに
 4. 部品を描く: `HERO_ASSETS=素材フォルダ blender -b -P scripts/hero/scene.py -- start 部品/start tiles:1-240 96 100`
 5. 重ねる: `python3 scripts/hero/comp.py 部品/start golf-start 出力先`（Pillow・numpy・ffmpeg が要る）
 6. 出てきた mp4 を `assets/video/`、png を webp にして `assets/images/` に置く
+
+## 真上から見たグリーン（記録・振り返り・分析の図の下地）
+
+`green-top.py` が作る。素材は要らない（M4 で約10秒）。カップ・距離の輪・ボールは画面側（`components/green/putting-green.tsx`）で重ねるので、絵の中心がカップの位置になる。
+
+1. `blender -b -P scripts/hero/green-top.py -- 出力.png 40 1400`（出力 質 一辺px）
+2. webp（質82）にして `assets/images/green-top.webp` に置く

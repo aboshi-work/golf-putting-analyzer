@@ -66,7 +66,9 @@ export default function HomeScreen() {
         onPrintCard={() => void openPrintCard()}
         onOpenAnalytics={() => router.push("/(tabs)/analytics")}
         onOpenRounds={() => router.push("/(tabs)/rounds")}
-        onOpenRound={(id) => router.push(`/round/${id}` as never)}
+        onOpenRound={(id, hole) => router.push(`/round/${id}${hole ? `?hole=${hole}` : ""}` as never)}
+        onStartRound={() => router.push("/new-round?mode=live" as never)}
+        onContinueRound={(id, hole) => router.push(`/hole-input/${id}?hole=${hole}` as never)}
         onExitDemo={() => void setDemoMode(false)}
       />
     </ScreenContainer>

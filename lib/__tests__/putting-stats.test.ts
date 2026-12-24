@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildHole, holeToEntry, shiftScore } from "../putting";
 import {
   expectedPutts,
-  greenPoints,
+  greenZones,
   holeObservations,
   lagStats,
   lineStats,
@@ -10,8 +10,10 @@ import {
   missTendency,
   practicePriorities,
   puttForStats,
+  roundSgDisplay,
   roundSgSeries,
   sgSummary,
+  zoneExtremes,
   wilson,
 } from "../putting-stats";
 import { generateDemoRounds } from "../demo-data";
@@ -75,6 +77,12 @@ describe("strokes gained", () => {
     expect(bandTotal * 9).toBeCloseTo(s.sgPer18, 6);
   });
 
+  it("does not blow a few holes up to an 18-hole figure", () => {
+    expect(roundSgDisplay(3.6, 1).value).toBeCloseTo(0.2, 6);
+    expect(roundSgDisplay(3.6, 1).unit).toContain("1ホール");
+    expect(roundSgDisplay(3.6, 9)).toEqual({ value: 3.6, unit: "打 / 18H換算" });
+  });
+
   it("wilson interval brackets the observed rate", () => {
     const ci = wilson(5, 10);
     expect(ci.low).toBeLessThan(50);
@@ -96,7 +104,22 @@ describe("demo data through the whole analysis", () => {
     expect(lagStats(holes).attempts).toBeGreaterThan(50);
     expect(puttForStats(holes).length).toBeGreaterThan(2);
     expect(roundSgSeries(holes)).toHaveLength(22);
-    expect(greenPoints(holes).length).toBeGreaterThan(300);
+  });
+
+  it("splits putts into places on the green without counting any twice", () => {
+    const zones = greenZones(holes);
+    const placed = holes
+      .flatMap((h) => h.putts)
+      .filter((p) => p.sg != null && ["flat", "uphill", "downhill"].includes(p.lineUD ?? "") && ["straight", "left", "right"].includes(p.lineLR ?? "") && !(p.lineUD === "flat" && p.lineLR === "straight"));
+    expect(zones.reduce((s, z) => s + z.putts, 0)).toBe(placed.length);
+    const { worst, best } = zoneExtremes(zones);
+    expect(worst!.sgPer18).toBeLessThan(0);
+    expect(best!.sgPer18).toBeGreaterThan(0);
+    expect(worst!.putts).toBeGreaterThanOrEqual(8);
+  });
+
+  it("does not name a weak spot until there are enough putts", () => {
+    expect(zoneExtremes(greenZones(holes.slice(0, 5)))).toEqual({ worst: null, best: null });
   });
 
   it("finds the built-in weaknesses (downhill / short lag misses)", () => {

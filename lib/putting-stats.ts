@@ -8,6 +8,7 @@
  *    カード v3 は全パットの距離を記録するので、1打ごとに評価できる（ロングパットの寄せと、ショートパットの決定力を分けて見られる）。
  *  - パット数 = 基準の期待パット数（＝ファーストパットの距離の難しさ） − SG（＝パッティングの腕）に分解して見せる。
  */
+import { LINE_SECTORS, type LineSector } from "./green-geometry";
 import { SCORE_ORDER, puttForOfHole, puttMeters } from "./putting";
 import type { HoleData, MissLength, PuttData, Round, ScoreResult, SlopeLeftRight, SlopeUpDown, MissDirection, Scale5 } from "./types";
 
@@ -414,6 +415,14 @@ export function missTendency(holes: HoleObs[]): MissTendency {
   };
 }
 
+/** これより少ないホール数では、18ホールに換算しない（1ホールの結果が18倍に見えてしまう） */
+export const MIN_HOLES_FOR_18 = 9;
+
+/** ラウンドの損得の見せ方。9ホール以上なら18ホール換算、少なければ打ったホールの合計 */
+export function roundSgDisplay(sgPer18: number, holes: number): { value: number; unit: string } {
+  return holes >= MIN_HOLES_FOR_18 ? { value: sgPer18, unit: "打 / 18H換算" } : { value: (sgPer18 * holes) / 18, unit: `打 / ${holes}ホール` };
+}
+
 export type RoundSg = {
   roundId: string;
   date: string;
@@ -574,80 +583,51 @@ export function practicePriorities(holes: HoleObs[], baseline: BaselineId): Prio
   return out.filter((p) => p.strokesPer18 > 0.1).sort((a, b) => b.strokesPer18 - a.strokesPer18).slice(0, 3);
 }
 
-// ─── 3D グリーン用の点 ─────────────────────────────────────────────────────
+// ─── グリーンの場所ごとの得意・苦手 ──────────────────────────────────────────
 
-export type GreenPoint = {
-  /** カップからの距離（m） */
-  meters: number;
-  /** カップを中心にした角度（ラジアン）。0 = 手前（上り）、π = 奥（下り）、+ = 右から、− = 左から */
-  angle: number;
-  /** 表示用のずらし量（−0.5〜0.5） */
-  jitter: number;
-  outcome: "one" | "two" | "three";
-  lineUD: SlopeUpDown | null;
-  lineLR: SlopeLeftRight | null;
-  leaveMeters: number | null;
-  missLength: MissLength | null;
-  roundId: string;
-  holeNumber: number;
-  date: string;
+export type GreenZone = {
+  key: string;
+  sector: LineSector;
+  band: Band;
+  putts: number;
+  makes: number;
+  /** 1打あたりの損得（距離の違いは補正済み） */
+  sgPerPutt: number;
+  /** 1ラウンドあたりの損得 */
+  sgPer18: number;
 };
 
-// 決定的な擬似乱数（同じデータなら毎回同じ配置）
-function hash01(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return ((h >>> 0) % 10000) / 10000;
+/** 得意・苦手と言い切るのに要る回数 */
+const ZONE_MIN_PUTTS = 8;
+
+/** 全パットを、8方向（傾斜×曲がり）×3つの距離帯に分けて集計する。「平ら・まっすぐ」と2段のラインは向きが決まらないので除く */
+export function greenZones(holes: HoleObs[]): GreenZone[] {
+  const n = holes.filter((h) => h.sg != null).length;
+  const ps = holes.flatMap((h) => h.putts).filter((p) => p.sg != null);
+  return LINE_SECTORS.flatMap((sector) =>
+    SG_BANDS.map((band) => {
+      const inZone = ps.filter((p) => p.lineUD === sector.ud && p.lineLR === sector.lr && inBand(p.meters, band));
+      const total = sum(inZone.map((p) => p.sg!));
+      return {
+        key: `${sector.ud}-${sector.lr}-${band.key}`,
+        sector,
+        band,
+        putts: inZone.length,
+        makes: inZone.filter((p) => p.holed).length,
+        sgPerPutt: inZone.length ? total / inZone.length : 0,
+        sgPer18: n > 0 ? (total / n) * 18 : 0,
+      };
+    }),
+  );
 }
 
-/**
- * 1st パットをカップ周りの「どこから打ったか」に配置する。
- * 上り＝カップの手前、下り＝奥、左に曲がる＝右側から、右に曲がる＝左側から。
- * 記入が無い要素は散らす。
- */
-export function greenPoints(holes: HoleObs[]): GreenPoint[] {
-  return holes.flatMap((h) => {
-    const first = h.putts[0];
-    if (!first || h.firstMeters == null) return [];
-    const jitter = hash01(`${h.round.id}-${h.hole.holeNumber}`) - 0.5;
-    const ud = first.lineUD;
-    const lr = first.lineLR;
-    let base: number;
-    if (ud === "uphill") base = 0;
-    else if (ud === "downhill") base = Math.PI;
-    else base = Math.PI / 2;
-    // 左右: 左に曲がるラインはカップの右側から打つことが多い → 角度を右へ
-    let side = 0;
-    if (lr === "left") side = 1;
-    else if (lr === "right") side = -1;
-    let angle: number;
-    if (ud === "flat" || ud == null) {
-      angle = side === 0 ? (jitter < 0 ? -1 : 1) * (Math.PI / 2 + jitter * 1.2) : side * (Math.PI / 2 + jitter * 0.9);
-    } else {
-      const spread = side === 0 ? jitter * 0.6 : side * (0.55 + Math.abs(jitter) * 0.5);
-      angle = ud === "uphill" ? base + spread : base - spread;
-    }
-    return [
-      {
-        meters: h.firstMeters,
-        angle,
-        jitter: hash01(`${h.round.id}-${h.hole.holeNumber}-r`) - 0.5,
-        outcome: h.total <= 1 ? "one" : h.total === 2 ? "two" : "three",
-        lineUD: ud,
-        lineLR: lr,
-        leaveMeters: first.leaveMeters,
-        missLength: first.missLength,
-        roundId: h.round.id,
-        holeNumber: h.hole.holeNumber,
-        date: h.round.date,
-      },
-    ];
-  });
+/** いちばん打数を失っている場所と、いちばん稼いでいる場所。回数が足りないうちは null */
+export function zoneExtremes(zones: GreenZone[]): { worst: GreenZone | null; best: GreenZone | null } {
+  const sorted = zones.filter((z) => z.putts >= ZONE_MIN_PUTTS).sort((a, b) => a.sgPer18 - b.sgPer18);
+  const worst = sorted[0];
+  const best = sorted[sorted.length - 1];
+  return { worst: worst && worst.sgPer18 < 0 ? worst : null, best: best && best.sgPer18 > 0 ? best : null };
 }
-
 
 // ─── 詳しい記録（外れた方向・タッチ・メンタル・2段のライン・乗せたショット） ─────────────
 

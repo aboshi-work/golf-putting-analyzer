@@ -5,7 +5,7 @@ import { useDivergingColors } from "@/components/analysis/charts";
 import { formatStrokes } from "@/components/analysis/ui";
 import { NUM_LIGHT } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
-import type { roundSgSeries } from "@/lib/putting-stats";
+import { roundSgDisplay, type roundSgSeries } from "@/lib/putting-stats";
 import type { Round } from "@/lib/types";
 
 export function RoundRow({
@@ -27,6 +27,7 @@ export function RoundRow({
   const pal = useDivergingColors();
   const d = new Date(`${round.date.split("T")[0]}T00:00:00`);
   const played = round.holes.filter((h) => h.totalPutts > 0).length;
+  const shown = sg ? roundSgDisplay(sg.sgPer18, sg.holes).value : 0;
   const summary = sg
     ? `${sg.putts}パット${sg.holes < 18 ? `（${sg.holes}H）` : ""}・3パット${sg.threePutts}回`
     : played > 0
@@ -67,10 +68,10 @@ export function RoundRow({
       </View>
       {sg ? (
         <Text
-          accessibilityLabel={`損得 ${formatStrokes(sg.sgPer18)}打`}
+          accessibilityLabel={`損得 ${formatStrokes(shown)}打`}
           style={{ minWidth: 56, textAlign: "right", color: sg.sgPer18 >= 0 ? pal.gain : pal.loss, fontSize: 23, letterSpacing: -0.6, ...NUM_LIGHT }}
         >
-          {formatStrokes(sg.sgPer18)}
+          {formatStrokes(shown)}
         </Text>
       ) : null}
     </Pressable>

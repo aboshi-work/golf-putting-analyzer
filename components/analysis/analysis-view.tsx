@@ -1,26 +1,29 @@
 /**
  * 分析の中身（v3）。ストロークス・ゲインド（SG）を軸に「どこで何打失っているか」を見せる。
  *
- *   概要: 基準に対して1ラウンド何打の得/損か（距離の難しさと腕前に分解）・練習の優先順位・推移
+ *   概要: 基準に対して1ラウンド何打の得/損か（距離の難しさと腕前に分解）・得意/苦手の場所・練習の優先順位・推移
  *   距離: 距離帯別の SG・距離別カップイン率・ロングパットの寄せ
- *   ライン: グリーンマップ（真上から見た図）・傾斜×曲がり・詳しい記録
+ *   ライン: 傾斜×曲がり・詳しい記録
  *   条件: 何のパット別・パター/速さ/芝/コース別
  * 集計ロジックは lib/putting-stats.ts、考え方は docs/ANALYTICS.md。
  */
 import { useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
+import { Circle, G, Text as SvgText } from "react-native-svg";
 
 import { NUM_LIGHT, SERIF_FONT } from "@/constants/theme";
 import { IconSymbol } from "@/components/ui/icon-symbol";
-import { GreenMapCard } from "@/components/analysis/green-map-card";
+import { GreenZoneCard } from "@/components/analysis/green-zone-card";
+import { PuttingGreen, greenScale } from "@/components/green/putting-green";
 import { DivergingBars, LineHeatmap, MakeCurveChart, SplitMeter, TrendChart, useDivergingColors } from "@/components/analysis/charts";
 import { Card, Chip, Note, SectionTitle, StatTile, formatStrokes, useHeroNumber } from "@/components/analysis/ui";
 import { useColors } from "@/hooks/use-colors";
 import {
   BASELINES,
+  MIN_HOLES_FOR_18,
   detailStats,
-  greenPoints,
+  greenZones,
   groupSg,
   holeObservations,
   lagStats,
@@ -101,9 +104,9 @@ export function AnalysisView({
       miss: missTendency(holes),
       puttFor: puttForStats(holes),
       gir: puttsPerGir(holes),
-      trend: roundSgSeries(holes),
+      trend: roundSgSeries(holes).filter((r) => r.holes >= MIN_HOLES_FOR_18),
       priorities: practicePriorities(holes, baseline),
-      points: greenPoints(holes),
+      zones: greenZones(holes),
       putters: groupSg(holes, (r) => r.putterName || null),
       speeds: groupSg(holes, (r) => stimpBand(r.stimpmeter)),
       grass: groupSg(holes, (r) => (r.grassType ? LABELS.grassType[r.grassType] : null)),
@@ -191,6 +194,7 @@ export function AnalysisView({
             {view === "overview" && (
               <>
                 <SgHero sg={data.sg} baselineLabel={base.label} rounds={data.scoped.length} />
+                <GreenZoneCard zones={data.zones} width={chartW} baselineShort={base.short} />
                 <PrioritiesCard priorities={data.priorities} baselineLabel={base.short} />
                 <Card>
                   <SectionTitle title="ラウンドごとの推移" subtitle={`1ラウンド（18H換算）あたりの損得・${base.short}比`} />
@@ -240,8 +244,7 @@ export function AnalysisView({
             )}
             {view === "line" && (
               <>
-                <GreenMapCard points={data.points} />
-                <LineCard lines={data.lines} miss={data.miss} chartW={chartW} baselineShort={base.short} />
+                <LineCard first lines={data.lines} miss={data.miss} chartW={chartW} baselineShort={base.short} />
                 <DetailCard detail={data.detail} chartW={chartW} baselineShort={base.short} />
               </>
             )}
@@ -289,6 +292,28 @@ const VIEWS: { id: ViewId; label: string }[] = [
 
 const MISS_DIR_LABEL: Record<number, string> = { 1: "手前", 2: "左", 3: "左奥", 4: "右奥", 5: "右" };
 
+/** 外れた方向の割合を、カップの周りに置く。多い方向ほど大きな円 */
+function MissRose({ width, pct, top }: { width: number; pct: (n: 1 | 2 | 3 | 4 | 5) => number; top: number | null }) {
+  const h = 230;
+  const scale = greenScale(width, h, 3);
+  const at: Record<number, [number, number]> = { 1: [0, 72], 2: [-96, 8], 3: [-70, -66], 4: [70, -66], 5: [96, 8] };
+  return (
+    <PuttingGreen width={width} height={h} scale={scale} rings={[]} label={([1, 2, 3, 4, 5] as const).map((n) => `${MISS_DIR_LABEL[n]}${pct(n)}%`).join("、")}>
+      {([1, 2, 3, 4, 5] as const).map((n) => {
+        const [dx, dy] = at[n];
+        const strong = n === top;
+        return (
+          <G key={n}>
+            <Circle cx={scale.cx + dx} cy={scale.cy + dy} r={14 + Math.sqrt(pct(n)) * 3.4} fill={strong ? "#FFFFFF" : "#08110C"} fillOpacity={strong ? 0.94 : 0.42} />
+            <SvgText x={scale.cx + dx} y={scale.cy + dy - 3} fontSize={12} textAnchor="middle" fill={strong ? "#111613" : "#FFFFFF"}>{MISS_DIR_LABEL[n]}</SvgText>
+            <SvgText x={scale.cx + dx} y={scale.cy + dy + 14} fontSize={16} fontWeight="600" textAnchor="middle" fill={strong ? "#111613" : "#FFFFFF"}>{`${pct(n)}%`}</SvgText>
+          </G>
+        );
+      })}
+    </PuttingGreen>
+  );
+}
+
 /** 手入力の「詳しく（任意）」で入れた項目の傾向 */
 function DetailCard({ detail, chartW, baselineShort }: { detail: DetailStats; chartW: number; baselineShort: string }) {
   const colors = useColors();
@@ -307,16 +332,6 @@ function DetailCard({ detail, chartW, baselineShort }: { detail: DetailStats; ch
   const top = md.total
     ? ([1, 2, 3, 4, 5] as const).reduce((a, b) => (md.counts[b] > md.counts[a] ? b : a), 1 as 1 | 2 | 3 | 4 | 5)
     : null;
-  const DirCell = ({ n }: { n: 1 | 2 | 3 | 4 | 5 }) => {
-    const p = pct(md.counts[n]);
-    const strong = top === n;
-    return (
-      <View style={{ width: 88, paddingVertical: 6, borderRadius: 6, alignItems: "center", backgroundColor: strong ? `${colors.warning}33` : colors.background, borderWidth: 1, borderColor: strong ? colors.warning : colors.border }}>
-        <Text style={{ color: colors.muted, fontSize: 12, fontWeight: "400" }}>{MISS_DIR_LABEL[n]}</Text>
-        <Text style={{ color: colors.foreground, fontSize: 18, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{`${p}%`}</Text>
-      </View>
-    );
-  };
   return (
     <Card>
       <SectionTitle title="詳しい記録の傾向" subtitle={`手入力の「詳しく」で記録した ${detail.recordedPutts} 打。損得は距離の違いを補正済み（${baselineShort}比・1打あたり）`} />
@@ -324,18 +339,7 @@ function DetailCard({ detail, chartW, baselineShort }: { detail: DetailStats; ch
       {md.total > 0 && (
         <View style={{ gap: 10 }}>
           <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "600" }}>{`外れた方向（${md.total}回）`}</Text>
-          <View style={{ alignItems: "center", gap: 6 }}>
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <DirCell n={3} />
-              <DirCell n={4} />
-            </View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <DirCell n={2} />
-              <View style={{ width: 24, height: 24, borderRadius: 6, backgroundColor: colors.foreground }} />
-              <DirCell n={5} />
-            </View>
-            <DirCell n={1} />
-          </View>
+          <MissRose width={chartW} pct={(n) => pct(md.counts[n])} top={top} />
           {top && <Note>{`いちばん多いのは「${MISS_DIR_LABEL[top]}」（${pct(md.counts[top])}%）。カップを上から見て、下が自分側です。`}</Note>}
         </View>
       )}
@@ -505,14 +509,14 @@ function LagCard({ lag }: { lag: ReturnType<typeof lagStats> }) {
 
 // ─── ライン別 ──────────────────────────────────────────────────────────────
 
-function LineCard({ lines, miss, chartW, baselineShort }: { lines: ReturnType<typeof lineStats>; miss: ReturnType<typeof missTendency>; chartW: number; baselineShort: string }) {
+function LineCard({ first, lines, miss, chartW, baselineShort }: { first?: boolean; lines: ReturnType<typeof lineStats>; miss: ReturnType<typeof missTendency>; chartW: number; baselineShort: string }) {
   const colors = useColors();
   const ud = ["flat", "uphill", "downhill"] as const;
   const lr = ["straight", "left", "right"] as const;
   const total = ud.reduce((s, k) => s + lines.ud[k].putts, 0);
   if (total === 0) return null;
   return (
-    <Card>
+    <Card first={first}>
       <SectionTitle title="ライン別の得意・苦手" subtitle={`7m以内のパットの1打あたり損得（距離の違いは補正済み・${baselineShort}比）`} />
       <LineHeatmap
         width={chartW}

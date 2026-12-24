@@ -1,6 +1,6 @@
 // ホーム画面。
 //  - 上は画面幅いっぱいの深緑。ゴルフ場の 3D の上に「直近5ラウンドの損得」を細く大きな数字で出す
-//  - 下は白地。基本の数字 → 伸びしろ → 最近のラウンド
+//  - 下は白地。ラウンドを始める（途中なら続き）→ 基本の数字 → 前回の見どころ → 伸びしろ → 最近のラウンド
 import { useMemo } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -19,6 +19,7 @@ import {
   roundSgSeries,
   sgSummary,
   type BaselineId,
+  type HoleObs,
 } from "@/lib/putting-stats";
 import { Round, UserProfile } from "@/lib/types";
 
@@ -36,7 +37,9 @@ type Props = {
   onPrintCard: () => void;
   onOpenAnalytics: () => void;
   onOpenRounds: () => void;
-  onOpenRound: (id: string) => void;
+  onOpenRound: (id: string, hole?: number) => void;
+  onStartRound: () => void;
+  onContinueRound: (id: string, hole: number) => void;
   onExitDemo?: () => void;
 };
 
@@ -51,6 +54,8 @@ export function HomeDashboard({
   onOpenAnalytics,
   onOpenRounds,
   onOpenRound,
+  onStartRound,
+  onContinueRound,
 }: Props) {
   const heroNumber = useHeroNumber();
   const colors = useColors();
@@ -76,6 +81,17 @@ export function HomeDashboard({
       bySg,
       onePuttRate: holes.length ? (holes.filter((h) => h.total === 1).length / holes.length) * 100 : 0,
     };
+  }, [played, baseline]);
+
+  const today = new Date();
+  const ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  // 今日のラウンドで、まだ入れていないホールがあれば、その続きから
+  const open = rounds.find((r) => r.date.slice(0, 10) === ymd && r.holes.some((h) => h.totalPutts === 0));
+  const openHole = open ? Math.min(...open.holes.filter((h) => h.totalPutts === 0).map((h) => h.holeNumber)) : 1;
+  const moments = useMemo(() => {
+    const holes = holeObservations(played.slice(0, 1), baseline).filter((h) => h.sg != null && h.firstMeters != null);
+    const sorted = [...holes].sort((a, b) => b.sg! - a.sg!);
+    return holes.length >= 2 ? { round: played[0], best: sorted[0], worst: sorted[sorted.length - 1] } : null;
   }, [played, baseline]);
 
   const heroH = Math.min(460, Math.max(400, screenW * 1.08));
@@ -126,11 +142,29 @@ export function HomeDashboard({
           </Text>
         )}
 
+        {rounds.length > 0 && (
+          <Pressable
+            onPress={() => (open ? onContinueRound(open.id, openHole) : onStartRound())}
+            accessibilityRole="button"
+            style={({ pressed }) => ({ minHeight: 56, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary, marginBottom: 28, opacity: pressed ? 0.85 : 1 })}
+          >
+            <Text style={{ color: colors.onPrimary, fontSize: 17, fontWeight: "600" }}>{open ? `続きを入力（${openHole}番から）` : "ラウンドを始める"}</Text>
+          </Pressable>
+        )}
+
         {hasData && (
           <View style={{ flexDirection: "row" }}>
             <Stat label="パット数" value={stats.recent.actualPer18.toFixed(1)} />
             <Stat label="1パット率" value={stats.onePuttRate.toFixed(0)} unit="%" />
             <Stat label="3パット" value={stats.threePuttsPerRound.toFixed(1)} unit="回" />
+          </View>
+        )}
+
+        {moments && (
+          <View style={{ paddingTop: 34 }}>
+            <Text style={{ color: colors.muted, fontSize: 14 }}>{`前回の見どころ　${moments.round.courseName}`}</Text>
+            <Moment hole={moments.best} onPress={() => onOpenRound(moments.round.id, moments.best.hole.holeNumber)} />
+            <Moment hole={moments.worst} onPress={() => onOpenRound(moments.round.id, moments.worst.hole.holeNumber)} />
           </View>
         )}
 
@@ -160,6 +194,9 @@ export function HomeDashboard({
             <Pressable onPress={onScan} accessibilityRole="button" style={{ minHeight: 48, alignItems: "center", justifyContent: "center" }}>
               <Text style={{ color: colors.primary, fontSize: 16, fontWeight: "600" }}>書いたカードを撮影する</Text>
             </Pressable>
+            <Pressable onPress={onStartRound} accessibilityRole="button" style={{ minHeight: 48, alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ color: colors.primary, fontSize: 16, fontWeight: "600" }}>スマホに直接入力する</Text>
+            </Pressable>
           </View>
         ) : (
           <View>
@@ -173,6 +210,19 @@ export function HomeDashboard({
         )}
       </View>
     </ScrollView>
+  );
+}
+
+/** 前回の、いちばん稼いだホールと失ったホール。押すと、そのパットを転がして見られる */
+function Moment({ hole, onPress }: { hole: HoleObs; onPress: () => void }) {
+  const colors = useColors();
+  const what = hole.total === 1 ? `${hole.firstMeters}mを1パット` : `${hole.firstMeters}mから${hole.total}パット`;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${hole.hole.holeNumber}番、${what}。グリーンで見る`} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", minHeight: 56, borderBottomWidth: 1, borderBottomColor: colors.border, opacity: pressed ? 0.6 : 1 })}>
+      <Text style={{ width: 52, color: colors.muted, fontSize: 15 }}>{`${hole.hole.holeNumber}番`}</Text>
+      <Text style={{ flex: 1, color: colors.foreground, fontSize: 18, fontWeight: "600" }}>{what}</Text>
+      <Text style={{ color: hole.sg! >= 0 ? colors.primary : colors.foreground, fontSize: 23, letterSpacing: -0.6, ...NUM_LIGHT }}>{formatStrokes(hole.sg!)}</Text>
+    </Pressable>
   );
 }
 

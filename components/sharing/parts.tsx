@@ -86,7 +86,7 @@ export function ScopeRows({ showCourse, showFeel, onChange }: { showCourse: bool
   const colors = useColors();
   return (
     <View>
-      <Row title="分析・ラウンド・グリーンマップ" right={<Text style={{ color: colors.muted, fontSize: 14 }}>いつも見せる</Text>} />
+      <Row title="分析・ラウンド・グリーンの図" right={<Text style={{ color: colors.muted, fontSize: 14 }}>いつも見せる</Text>} />
       <Row title="コース名" right={<Toggle label="コース名を見せる" value={showCourse} onChange={(v) => onChange({ showCourse: v })} />} />
       <Row title="メンタルとタッチの記録" right={<Toggle label="メンタルとタッチの記録を見せる" value={showFeel} onChange={(v) => onChange({ showFeel: v })} />} last />
       <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 22, marginTop: 12 }}>

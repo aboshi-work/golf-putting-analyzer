@@ -1,5 +1,5 @@
 /**
- * ラウンド詳細。結論（損得・パット数の内訳）→ グリーンマップ → カードと同じ並びの表。
+ * ラウンド詳細。結論（損得・パット数の内訳）→ グリーンでの振り返り → カードと同じ並びの表。
  * 未入力のラウンドでは「カードを撮影」「手入力」を大きく出す。
  */
 import { useCallback, useState } from "react";
@@ -21,7 +21,7 @@ import type { Round } from "@/lib/types";
 
 export default function RoundDetailScreen() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, hole } = useLocalSearchParams<{ id: string; hole?: string }>();
   const colors = useColors();
   const { width: screenW } = useWindowDimensions();
   const contentW = Math.min(screenW, 760) - 48;
@@ -120,6 +120,7 @@ export default function RoundDetailScreen() {
                 round={round}
                 view={view}
                 baseline={baseline}
+                initialHole={Number(hole) || undefined}
                 onPressHole={(n) => router.push(`/hole-input/${round.id}?hole=${n}` as never)}
                 actions={
               <View style={{ flexDirection: "row", gap: 10 }}>
