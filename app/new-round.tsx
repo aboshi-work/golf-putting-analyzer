@@ -87,7 +87,7 @@ export default function NewRoundScreen() {
 
   useEffect(() => {
     const loadData = async () => {
-      const [puttersData, coursesData] = await Promise.all([getPutters(), getCourses()]);
+      const [puttersData, coursesData] = await Promise.all([getPutters().catch(() => []), getCourses().catch(() => [])]);
       setPutters(puttersData);
       setCourses(coursesData);
       if (puttersData.length > 0) {

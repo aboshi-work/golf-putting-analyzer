@@ -10,6 +10,8 @@ import { GolfHero } from "@/components/green/golf-hero";
 import { DEEP_GREEN, ON_GREEN, ON_GREEN_MUTED, SCENE_SHADE } from "@/components/green/golf-hero-shared";
 import { formatStrokes, useHeroNumber } from "@/components/analysis/ui";
 import { RoundRow } from "@/components/round/round-row";
+import { InstallGuide } from "@/components/install-guide";
+import { SyncLine } from "@/components/sync-line";
 import { NUM_LIGHT } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
 import {
@@ -28,8 +30,8 @@ type Props = {
   profile: UserProfile | null;
   baseline: BaselineId;
   isDemo?: boolean;
-  /** オフラインで端末に保留中のホール保存件数（ラウンド単位） */
-  pendingSaves?: number;
+  /** 電波が無くて、まだ読み取っていないカードの数 */
+  waitingCards?: number;
   refreshing: boolean;
   onRefresh: () => void;
   onNewRound: () => void;
@@ -46,7 +48,8 @@ type Props = {
 export function HomeDashboard({
   rounds,
   baseline,
-  pendingSaves = 0,
+  waitingCards = 0,
+  isDemo,
   refreshing,
   onRefresh,
   onScan,
@@ -136,10 +139,11 @@ export function HomeDashboard({
       </View>
 
       <View style={{ width: contentW, paddingTop: 26 }}>
-        {pendingSaves > 0 && (
-          <Text style={{ color: colors.foreground, fontSize: 15, lineHeight: 24, borderLeftWidth: 2, borderLeftColor: colors.warning, paddingLeft: 12, marginBottom: 24 }}>
-            {`未送信の入力が${pendingSaves}ラウンド分あります。接続が戻ると自動で送信します（下に引いて再試行）。`}
-          </Text>
+        {!isDemo && <SyncLine />}
+        {waitingCards > 0 && (
+          <Pressable onPress={onScan} accessibilityRole="button" style={({ pressed }) => ({ minHeight: 48, justifyContent: "center", marginBottom: 16, opacity: pressed ? 0.6 : 1 })}>
+            <Text style={{ color: colors.primary, fontSize: 16, fontWeight: "600" }}>{`読み取り待ちのカードが${waitingCards}件あります`}</Text>
+          </Pressable>
         )}
 
         {rounds.length > 0 && (
@@ -151,6 +155,8 @@ export function HomeDashboard({
             <Text style={{ color: colors.onPrimary, fontSize: 17, fontWeight: "600" }}>{open ? `続きを入力（${openHole}番から）` : "ラウンドを始める"}</Text>
           </Pressable>
         )}
+
+        {!isDemo && <InstallGuide dismissible />}
 
         {hasData && (
           <View style={{ flexDirection: "row" }}>

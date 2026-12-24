@@ -5,10 +5,13 @@ import { useFocusEffect } from "@react-navigation/native";
 import { ScreenContainer } from "@/components/screen-container";
 import { HomeDashboard } from "@/components/home-dashboard";
 import { useBaseline } from "@/hooks/use-baseline";
+import { useSyncStatus } from "@/hooks/use-sync-status";
 import { setDemoMode } from "@/lib/demo-mode";
 import { openPrintCard } from "@/lib/print-card";
+import { listCards } from "@/lib/photo-box";
 import { useIsDemo } from "@/lib/session-context";
-import { getRoundsWithHoles, getUserProfile, pendingHoleSaveCount, syncPendingHoleSaves } from "@/lib/storage";
+import { getRoundsWithHoles, getUserProfile } from "@/lib/storage";
+import { flush } from "@/lib/sync";
 import { Round, UserProfile } from "@/lib/types";
 
 export default function HomeScreen() {
@@ -17,36 +20,33 @@ export default function HomeScreen() {
   const [rounds, setRounds] = useState<Round[]>([]);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [pendingSaves, setPendingSaves] = useState(0);
+  const [waitingCards, setWaitingCards] = useState(0);
   const [baseline] = useBaseline(profile?.handicap);
+
+  const { refreshed } = useSyncStatus();
 
   const loadData = useCallback(async () => {
     // 認証は (tabs)/_layout のガードで解決済み。ここでは取得失敗のみ握りつぶす。
     try {
-      // オフライン中に溜めたホール保存があれば先に送る
-      await syncPendingHoleSaves().catch(() => undefined);
-      const [roundsData, profileData, pending] = await Promise.all([
-        getRoundsWithHoles(),
-        getUserProfile(),
-        pendingHoleSaveCount(),
-      ]);
+      const [roundsData, profileData, cards] = await Promise.all([getRoundsWithHoles(), getUserProfile(), listCards()]);
       setRounds(roundsData);
       setProfile(profileData);
-      setPendingSaves(pending);
+      setWaitingCards(cards.length);
     } catch (error) {
       console.warn("[home] loadData failed:", error);
-      setPendingSaves(await pendingHoleSaveCount().catch(() => 0));
     }
   }, []);
 
   useFocusEffect(
     useCallback(() => {
       loadData();
-    }, [loadData])
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- 新しい記録が遅れて届いたら読み直す
+    }, [loadData, refreshed])
   );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
+    await flush();
     await loadData();
     setRefreshing(false);
   }, [loadData]);
@@ -58,7 +58,7 @@ export default function HomeScreen() {
         profile={profile}
         baseline={baseline}
         isDemo={isDemo}
-        pendingSaves={pendingSaves}
+        waitingCards={waitingCards}
         refreshing={refreshing}
         onRefresh={onRefresh}
         onNewRound={() => router.push("/new-round" as never)}

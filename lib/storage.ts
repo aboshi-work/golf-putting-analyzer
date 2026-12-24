@@ -1,9 +1,11 @@
 /**
  * storage.ts
  *
- * Backward-compatible re-export layer.
+ * 画面が記録を読み書きする入口。デモ・ログイン中・未ログインの切り替えはここで行う。
+ *  - ラウンドとホールの書き込みは、端末の送信待ち（lib/outbox.ts）に入れてから送る（lib/sync.ts）
+ *  - 読み込みは、サーバーに届かなければ端末の控えを返す
+ *  - パター・コースの登録と、ラウンドの削除は、電波のある所でだけできる（lib/api-golf.ts を直接呼ぶ）
  *
- * Most functions are delegated to lib/api-golf.ts (server via tRPC).
  * getUserProfile / saveUserProfile also fall back to AsyncStorage so the app
  * remains usable before the user is authenticated (e.g. profile name is stored
  * locally until a server round-trip can succeed).
@@ -20,15 +22,11 @@ import {
   DEFAULT_USER_PROFILE,
 } from "./types";
 
+import { getStoredUserId } from "./_core/auth";
 import * as RemoteApi from "./api-golf";
 import { DemoStore, isDemoMode, loadDemoFlag } from "./demo-mode";
-import {
-  enqueueHoleSave,
-  flushPendingHoleSaves,
-  getPendingHoleSaveCount,
-  getPendingHolesForRound,
-  isNetworkError,
-} from "./offline-queue";
+import { dropRound, isLocalId, localRound, overlayRound, overlayRounds, putEdit, putHoles, putRound, readOutbox, resolveId, withHoles, type RoundInfo } from "./outbox";
+import { changeCachedRounds, flush, readThrough, record, settled } from "./sync";
 
 /**
  * デモモード中はメモリ上のサンプルデータ、それ以外はサーバー（tRPC）を使う。
@@ -38,6 +36,11 @@ async function api(): Promise<Pick<typeof RemoteApi, keyof typeof DemoStore>> {
   // 起動直後はフラグの読み込みを待つ（デモ中に本番 API を呼ばないため）
   await loadDemoFlag();
   return isDemoMode() ? DemoStore : RemoteApi;
+}
+
+/** 控えと送信待ちを使うのは、ログイン中だけ（デモはメモリ上のデータだけで動く） */
+async function syncUser(): Promise<string | null> {
+  return (await loadDemoFlag()) ? null : getStoredUserId();
 }
 
 // ─── ID generator (kept for backward compat; not used for server data) ────────
@@ -52,7 +55,8 @@ export function generateId(): string {
 export async function getUserProfile(): Promise<UserProfile | null> {
   if (await loadDemoFlag()) return DemoStore.getUserProfile();
   try {
-    const profile = await (await api()).getUserProfile();
+    const userId = await syncUser();
+    const profile = userId ? await readThrough("profile", userId, RemoteApi.getUserProfile) : await RemoteApi.getUserProfile();
     if (profile) {
       // 名前はサーバー(users.name)が正。未設定なら旧バージョンで端末に保存した名前を補う。
       if (!profile.name) {
@@ -127,7 +131,8 @@ export async function saveUserProfile(
 // ─── Putters ──────────────────────────────────────────────────────────────────
 
 export async function getPutters(): Promise<Putter[]> {
-  return (await api()).getPutters();
+  const userId = await syncUser();
+  return userId ? readThrough("putters", userId, RemoteApi.getPutters) : (await api()).getPutters();
 }
 
 export async function getPutter(id: string): Promise<Putter | null> {
@@ -154,7 +159,8 @@ export async function deletePutter(id: string): Promise<boolean> {
 // ─── Courses ──────────────────────────────────────────────────────────────────
 
 export async function getCourses(): Promise<GolfCourse[]> {
-  return (await api()).getCourses();
+  const userId = await syncUser();
+  return userId ? readThrough("courses", userId, RemoteApi.getCourses) : (await api()).getCourses();
 }
 
 export async function getCourse(id: string): Promise<GolfCourse | null> {
@@ -179,109 +185,122 @@ export async function deleteCourse(id: string): Promise<boolean> {
 }
 
 // ─── Rounds ───────────────────────────────────────────────────────────────────
+// 書き込みは送信待ちの箱（lib/outbox.ts）に入れてから送る。読み込みは、サーバーの記録か端末の控えに送信待ちを重ねて返す。
 
 export async function getRounds(): Promise<Round[]> {
-  return (await api()).getRounds();
+  const userId = await syncUser();
+  if (!userId) return (await api()).getRounds();
+  return getRoundsWithHoles();
 }
 
 export async function getRoundsWithHoles(fromDate?: string): Promise<Round[]> {
-  return (await api()).getRoundsWithHoles(fromDate);
+  const userId = await syncUser();
+  if (!userId) return (await api()).getRoundsWithHoles(fromDate);
+  let rounds: Round[] = [];
+  try {
+    rounds = await readThrough("rounds", userId, () => RemoteApi.getRoundsWithHoles());
+  } catch (e) {
+    // 控えがまだ無い端末でも、圏外で始めたラウンドは見せる
+    if (Object.keys((await readOutbox(userId)).rounds).length === 0) throw e;
+  }
+  const all = overlayRounds(rounds, await readOutbox(userId));
+  return fromDate ? all.filter((r) => r.date >= fromDate) : all;
 }
 
 export async function getRound(id: string): Promise<Round | null> {
-  return (await api()).getRound(id);
+  const userId = await syncUser();
+  if (!userId) return (await api()).getRound(id);
+  const box = await readOutbox(userId);
+  const local = localRound(box, id);
+  if (local) return local;
+  const known = resolveId(box, id);
+  if (isLocalId(known)) return null;
+  const rounds = await readThrough("rounds", userId, () => RemoteApi.getRoundsWithHoles());
+  const round = rounds.find((r) => r.id === known) ?? (await RemoteApi.getRound(known));
+  return round && overlayRound(round, await readOutbox(userId));
+}
+
+const newLocalId = () => `local-${generateId()}`;
+
+function toInfo(round: Partial<Round>): Partial<RoundInfo> {
+  const { id: _id, holes: _holes, totalPutts: _t, holesPlayed: _p, createdAt: _c, updatedAt: _u, ...info } = round;
+  return info;
 }
 
 export async function saveRound(
   round: Omit<Round, "id" | "createdAt" | "updatedAt">,
 ): Promise<Round> {
-  return (await api()).saveRound(round);
+  const userId = await syncUser();
+  if (!userId) return (await api()).saveRound(round);
+  const id = newLocalId();
+  const box = await record(userId, (b) => {
+    putRound(b, id, toInfo(round) as RoundInfo, new Date().toISOString());
+    if (round.holes.length > 0) putHoles(b, id, round.holes);
+  });
+  void flush();
+  return localRound(box, id)!;
 }
 
 export async function updateRound(
   id: string,
   updates: Partial<Round>,
 ): Promise<Round | null> {
-  return (await api()).updateRound(id, updates);
+  const userId = await syncUser();
+  if (!userId) return (await api()).updateRound(id, updates);
+  await record(userId, (b) => {
+    putEdit(b, id, toInfo(updates));
+    if (updates.holes?.length) putHoles(b, id, updates.holes);
+  });
+  void flush();
+  return getRound(id);
 }
 
+/** 削除は電波のある所でだけできる（まだ送っていないラウンドは端末から消すだけ）。できなければ false */
 export async function deleteRound(id: string): Promise<boolean> {
-  return (await api()).deleteRound(id);
+  const userId = await syncUser();
+  if (!userId) return (await api()).deleteRound(id);
+  await settled();
+  const serverId = resolveId(await readOutbox(userId), id);
+  if (!isLocalId(serverId) && !(await RemoteApi.deleteRound(serverId))) return false;
+  await changeCachedRounds(userId, (rounds) => rounds.filter((r) => r.id !== serverId));
+  await record(userId, (b) => dropRound(b, serverId));
+  return true;
 }
 
 export async function resetRoundHoles(id: string): Promise<boolean> {
-  return (await api()).resetRoundHoles(id);
+  const userId = await syncUser();
+  if (!userId) return (await api()).resetRoundHoles(id);
+  await settled();
+  const serverId = resolveId(await readOutbox(userId), id);
+  if (!isLocalId(serverId) && !(await RemoteApi.resetRoundHoles(serverId))) return false;
+  await changeCachedRounds(userId, (rounds) => rounds.map((r) => (r.id === serverId ? withHoles({ ...r, holes: [] }, []) : r)));
+  await record(userId, (b) => {
+    delete b.holes[serverId];
+  });
+  return true;
 }
 
 export async function deleteAllRounds(): Promise<boolean> {
-  return (await api()).deleteAllRounds();
+  const userId = await syncUser();
+  if (!userId) return (await api()).deleteAllRounds();
+  await settled();
+  if (!(await RemoteApi.deleteAllRounds())) return false;
+  await changeCachedRounds(userId, () => []);
+  await record(userId, (b) => Object.assign(b, { rounds: {}, edits: {}, holes: {} }));
+  return true;
 }
 
 // ─── Holes ────────────────────────────────────────────────────────────────────
 
-export type SaveHolesOutcome = {
-  roundId: string;
-  holes: HoleData[];
-  totalPutts: number;
-  /** true = オフラインのため端末に保留した（接続後に自動送信） */
-  queued?: boolean;
-};
-
-/**
- * ホール保存。サーバーに届かないとき（オフライン等）は端末のキューに積み、
- * ローカル計算の結果を返して入力を続けられるようにする。
- */
-export async function saveHolesForRound(
-  roundId: string,
-  holes: HoleData[],
-): Promise<SaveHolesOutcome> {
-  if (await loadDemoFlag()) return DemoStore.saveHolesForRound(roundId, holes);
-  // 先に溜まっている保存があれば流す（順序を保つため）
-  await flushPendingHoleSaves(RemoteApi.saveHolesForRound).catch(() => undefined);
-  try {
-    return await (await api()).saveHolesForRound(roundId, holes);
-  } catch (error) {
-    if (!isNetworkError(error)) throw error;
-    await enqueueHoleSave(roundId, holes);
-    const padded: HoleData[] = Array.from({ length: 18 }, (_, i) => {
-      const num = i + 1;
-      return (
-        holes.find((h) => h.holeNumber === num) ?? {
-          holeNumber: num,
-          scoreResult: "par",
-          totalPutts: 0,
-          putts: [],
-        }
-      );
-    });
-    return {
-      roundId,
-      holes: padded,
-      totalPutts: padded.reduce((sum, h) => sum + h.totalPutts, 0),
-      queued: true,
-    };
+/** ホールの保存。端末に書けた時点で終わり、送信はうしろで行う */
+export async function saveHolesForRound(roundId: string, holes: HoleData[]): Promise<void> {
+  const userId = await syncUser();
+  if (!userId) {
+    await (await api()).saveHolesForRound(roundId, holes);
+    return;
   }
-}
-
-/** 保留中の保存を再送する（画面のフォーカス時などに呼ぶ） */
-export async function syncPendingHoleSaves(): Promise<{ sent: number; remaining: number }> {
-  if (await loadDemoFlag()) return { sent: 0, remaining: 0 };
-  return flushPendingHoleSaves(RemoteApi.saveHolesForRound);
-}
-
-export async function pendingHoleSaveCount(): Promise<number> {
-  if (await loadDemoFlag()) return 0;
-  return getPendingHoleSaveCount();
-}
-
-/** 保留中のホールがあれば、サーバーから取得したラウンドに重ねて返す（表示用） */
-export async function getRoundWithPending(id: string): Promise<Round | null> {
-  const round = await (await api()).getRound(id);
-  if (!round || isDemoMode()) return round;
-  const pending = await getPendingHolesForRound(id);
-  if (!pending) return round;
-  const holes = round.holes.map((h) => pending.find((p) => p.holeNumber === h.holeNumber) ?? h);
-  return { ...round, holes, totalPutts: holes.reduce((s, h) => s + h.totalPutts, 0) };
+  await record(userId, (b) => putHoles(b, roundId, holes));
+  void flush();
 }
 
 // ─── Utility ──────────────────────────────────────────────────────────────────

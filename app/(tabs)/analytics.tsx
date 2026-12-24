@@ -6,6 +6,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import { AnalysisView } from "@/components/analysis/analysis-view";
 import { ScreenContainer } from "@/components/screen-container";
 import { useBaseline } from "@/hooks/use-baseline";
+import { useSyncStatus } from "@/hooks/use-sync-status";
 import { useColors } from "@/hooks/use-colors";
 import { getRoundsWithHoles, getUserProfile } from "@/lib/storage";
 import type { Round } from "@/lib/types";
@@ -16,6 +17,8 @@ export default function AnalyticsScreen() {
   const [handicap, setHandicap] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [baseline, setBaseline] = useBaseline(handicap);
+
+  const { refreshed } = useSyncStatus();
 
   useFocusEffect(
     useCallback(() => {
@@ -31,7 +34,8 @@ export default function AnalyticsScreen() {
       return () => {
         alive = false;
       };
-    }, []),
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- 新しい記録が遅れて届いたら読み直す
+    }, [refreshed]),
   );
 
   if (loading) {

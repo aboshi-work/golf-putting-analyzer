@@ -1,4 +1,4 @@
-import { Platform, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Tabs, Redirect, usePathname, useRouter } from "expo-router";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -36,7 +36,7 @@ export default function TabLayout() {
           onPress={() => void setDemoMode(false)}
           accessibilityRole="button"
           accessibilityLabel="デモを終了してスタート画面へ戻る"
-          style={{ paddingTop: Platform.OS === "web" ? 0 : insets.top, minHeight: 36, alignItems: "center", justifyContent: "center", backgroundColor: onHome ? DEEP_GREEN : colors.surface }}
+          style={{ paddingTop: insets.top, minHeight: 36, alignItems: "center", justifyContent: "center", backgroundColor: onHome ? DEEP_GREEN : colors.surface }}
         >
           <Text style={{ color: onHome ? ON_GREEN : colors.muted, fontSize: 13 }}>デモを表示中　終了する</Text>
         </Pressable>
@@ -61,7 +61,7 @@ function TabBar({ state, navigation, onScan }: BottomTabBarProps & { onScan: () 
   const insets = useSafeAreaInsets();
   const activeName = state.routes[state.index]?.name;
   return (
-    <View style={{ backgroundColor: colors.background, borderTopWidth: 1, borderTopColor: colors.border, alignItems: "center", paddingBottom: Platform.OS === "web" ? 8 : insets.bottom }}>
+    <View style={{ backgroundColor: colors.background, borderTopWidth: 1, borderTopColor: colors.border, alignItems: "center", paddingBottom: Math.max(8, insets.bottom) }}>
       <View style={{ width: "100%", maxWidth: 520, flexDirection: "row", paddingHorizontal: 8 }}>
         {TABS.map((t) => {
           const active = t.routeName !== null && activeName === t.routeName;

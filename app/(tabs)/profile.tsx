@@ -15,10 +15,15 @@ import { useFocusEffect } from "@react-navigation/native";
 import { SERIF_FONT } from "@/constants/theme";
 import { ScreenContainer } from "@/components/screen-container";
 import { Card, Chip, SectionTitle, Segmented } from "@/components/analysis/ui";
+import { InstallGuide } from "@/components/install-guide";
+import { SyncLine } from "@/components/sync-line";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import { ConfirmBox } from "@/components/ui/confirm-box";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
 import { useBaseline } from "@/hooks/use-baseline";
+import { useSyncStatus } from "@/hooks/use-sync-status";
+import { getStoredUserId } from "@/lib/_core/auth";
 import { hapticSuccess } from "@/lib/haptics";
 import {
   getUserProfile,
@@ -32,6 +37,7 @@ import {
 } from "@/lib/storage";
 import { UserProfile, Putter, GolfCourse, LABELS } from "@/lib/types";
 import { supabase } from "@/lib/supabase";
+import { clearCache } from "@/lib/sync";
 import { buildRoundsCsv, deliverCsv } from "@/lib/export-csv";
 import { setDemoMode } from "@/lib/demo-mode";
 import { openPrintCard } from "@/lib/print-card";
@@ -65,6 +71,8 @@ export default function ProfileScreen() {
   const [showDeleteAllRoundsConfirm, setShowDeleteAllRoundsConfirm] = useState(false);
   const [isDeletingAllRounds, setIsDeletingAllRounds] = useState(false);
   const [exportState, setExportState] = useState<"idle" | "busy" | "done" | "empty" | "error">("idle");
+  const [actionError, setActionError] = useState<string | null>(null);
+  const { unsent } = useSyncStatus();
   const isDemo = useIsDemo();
   const [baseline, setBaseline] = useBaseline(profile?.handicap);
 
@@ -114,7 +122,11 @@ export default function ProfileScreen() {
       await setDemoMode(false);
       return;
     }
-    await supabase.auth.signOut();
+    const userId = await getStoredUserId();
+    const { error } = await supabase.auth.signOut();
+    if (error) setActionError("ログアウトできませんでした。電波のある所でもう一度お試しください。");
+    // 記録の控えはこの端末から消す。未送信の分は残し、次に同じ人がログインしたときに送る
+    else if (userId) await clearCache(userId);
   };
 
   const handleConfirmDeleteCourse = async (courseId: string) => {
@@ -144,8 +156,8 @@ export default function ProfileScreen() {
   const handleConfirmDeleteAllRounds = async () => {
     setIsDeletingAllRounds(true);
     try {
-      await deleteAllRounds();
-      hapticSuccess();
+      if (await deleteAllRounds()) hapticSuccess();
+      else setActionError("削除できませんでした。電波のある所でもう一度お試しください。");
       setShowDeleteAllRoundsConfirm(false);
     } finally {
       setIsDeletingAllRounds(false);
@@ -206,6 +218,9 @@ export default function ProfileScreen() {
                 </View>
               )}
             </Card>
+
+            {!isDemo && <SyncLine />}
+            <InstallGuide />
 
             {/* 外観（ライト／ダーク） */}
             <Card>
@@ -449,11 +464,17 @@ export default function ProfileScreen() {
                 <DangerButton icon="trash.fill" label="全ラウンドデータを削除" onPress={() => setShowDeleteAllRoundsConfirm(true)} />
               )}
 
+              {actionError && <ErrorBanner message={actionError} style={{ marginBottom: 12 }} />}
               {showLogoutConfirm ? (
                 <Card>
                   <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "600", textAlign: "center" }}>
                     {isDemo ? "デモを終了しますか？" : "ログアウトしますか？"}
                   </Text>
+                  {unsent && !isDemo && (
+                    <Text style={{ color: colors.foreground, fontSize: 15, lineHeight: 24, marginTop: 8 }}>
+                      {`${unsent}があります。スマホに残しておき、次に同じアカウントでログインしたときに送ります。`}
+                    </Text>
+                  )}
                   <View style={{ flexDirection: "row", gap: 10, marginTop: 14 }}>
                     <Pressable
                       onPress={() => setShowLogoutConfirm(false)}

@@ -17,6 +17,8 @@ import type { EdgeInsets, Rect } from "react-native-safe-area-context";
 
 import { trpc, createTRPCClient } from "@/lib/trpc";
 import { afterLoginPath } from "@/lib/pending-invite";
+import { registerServiceWorker } from "@/lib/service-worker";
+import { startSync } from "@/lib/sync";
 import { SessionProvider, useIsDemo, useSession } from "@/lib/session-context";
 import { AnimatedSplash } from "@/components/animated-splash";
 
@@ -76,7 +78,12 @@ function AuthGuard() {
  */
 function AppShell() {
   const session = useSession();
+  const isDemo = useIsDemo();
   const [splashVisible, setSplashVisible] = useState(true);
+  const signedIn = Boolean(session) && !isDemo;
+
+  useEffect(() => (signedIn ? startSync() : undefined), [signedIn]);
+  useEffect(registerServiceWorker, []);
 
   return (
     <>

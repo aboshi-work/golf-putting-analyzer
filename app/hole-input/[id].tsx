@@ -2,7 +2,7 @@
  * ホールの手入力（カードと同じ項目＋任意の詳しい記録）。
  *   何のパット？ → パット数 → グリーンの上にボールを置く（距離・傾斜・曲がりが一度に決まる。1st が外れたら 短/長）
  *   「詳しく（任意）」: 2段のライン・外れた方向（5方向）・タッチ・メンタル。ホールごとに乗せたショットの距離
- * ホールを移るたびにそのホールだけ保存する（圏外なら端末に保留して後で送信）。
+ * ホールを移るたびにそのホールだけ保存する（先に端末へ保存し、送信はうしろで行う）。
  * 距離は m で入力。「歩」に切り替えるとプロフィールの歩幅で m に換算する。
  */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -18,10 +18,11 @@ import { useDivergingColors } from "@/components/analysis/charts";
 import { formatStrokes } from "@/components/analysis/ui";
 import { useColors } from "@/hooks/use-colors";
 import { useBaseline } from "@/hooks/use-baseline";
+import { useSyncStatus } from "@/hooks/use-sync-status";
 import { hapticLight, hapticSuccess } from "@/lib/haptics";
 import { buildHole, holeToEntry, type HoleEntry, type PuttEntry } from "@/lib/putting";
 import { BASELINES, expectedPutts } from "@/lib/putting-stats";
-import { getRoundWithPending, getUserProfile, saveHolesForRound } from "@/lib/storage";
+import { getRound, getUserProfile, saveHolesForRound } from "@/lib/storage";
 import type { MissDirection, MissLength, Round, Scale5, ScoreResult, SlopeLeftRight, SlopeUpDown } from "@/lib/types";
 
 const PUTT_FOR_OPTIONS: { value: ScoreResult; label: string; code: string }[] = [
@@ -110,17 +111,17 @@ export default function HoleInputScreen() {
   const [unit, setUnit] = useState<"m" | "step">("m");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   /** 「詳しく」を開いているパット（`${hole}-${i}`）。記録があるパットは最初から開く */
   const [detailOpen, setDetailOpen] = useState<Set<string>>(new Set());
   /** グリーンに置いているパット（0 = 1st） */
   const [active, setActive] = useState(0);
+  const { unsent } = useSyncStatus();
   const stripRef = useRef<ScrollView>(null);
   const bodyRef = useRef<ScrollView>(null);
 
   useEffect(() => {
     if (!id) return;
-    Promise.all([getRoundWithPending(id), getUserProfile().catch(() => null)])
+    Promise.all([getRound(id), getUserProfile().catch(() => null)])
       .then(([r, p]) => {
         if (!r) {
           setError("ラウンドが見つかりません");
@@ -182,8 +183,7 @@ export default function HoleInputScreen() {
     setError(null);
     try {
       const built = buildHole(draft);
-      const res = await saveHolesForRound(round.id, [built]);
-      setNotice(res.queued ? "電波が無いため端末に保存しました。接続が戻ると自動で送信します。" : null);
+      await saveHolesForRound(round.id, [built]);
       setRound((r) => (r ? { ...r, holes: r.holes.map((h) => (h.holeNumber === current ? built : h)) } : r));
       setDirty((prev) => {
         const next = new Set(prev);
@@ -245,7 +245,7 @@ export default function HoleInputScreen() {
           </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "600" }} numberOfLines={1}>{round.courseName}</Text>
-            <Text style={{ color: colors.muted, fontSize: 13 }}>{`${played.length}ホール・${played.reduce((n, d) => n + d.totalPutts, 0)}パット`}</Text>
+            <Text style={{ color: colors.muted, fontSize: 13 }}>{`${played.length}ホール・${played.reduce((n, d) => n + d.totalPutts, 0)}パット${unsent ? `・${unsent}` : ""}`}</Text>
           </View>
           <Pressable onPress={() => void go("finish")} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center" }}>
             <Text style={{ color: colors.primary, fontSize: 16, fontWeight: "600" }}>完了</Text>
@@ -279,9 +279,6 @@ export default function HoleInputScreen() {
         <ScrollView ref={bodyRef} contentContainerStyle={{ alignItems: "center", paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
           <View style={{ width: contentW, gap: 10, paddingTop: 10 }}>
             {error && <ErrorBanner message={error} />}
-            {notice && (
-              <Text style={{ color: colors.foreground, fontSize: 14, lineHeight: 21, borderLeftWidth: 2, borderLeftColor: colors.warning, paddingLeft: 10 }}>{notice}</Text>
-            )}
             <Row label="入れば">
               <Options options={PUTT_FOR_OPTIONS.map((o) => ({ value: o.value, label: o.label }))} value={draft.puttFor} onChange={(v) => update((d) => ({ ...d, puttFor: v }))} small />
             </Row>

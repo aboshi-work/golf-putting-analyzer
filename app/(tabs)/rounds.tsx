@@ -6,12 +6,14 @@ import { useFocusEffect } from "@react-navigation/native";
 import { SERIF_FONT } from "@/constants/theme";
 import { ScreenContainer } from "@/components/screen-container";
 import { RoundRow } from "@/components/round/round-row";
+import { SyncLine } from "@/components/sync-line";
 import { useDivergingColors } from "@/components/analysis/charts";
 import { Chip, formatStrokes } from "@/components/analysis/ui";
 import { useColors } from "@/hooks/use-colors";
 import { useBaseline } from "@/hooks/use-baseline";
+import { useSyncStatus } from "@/hooks/use-sync-status";
 import { BASELINES, holeObservations, roundSgSeries, sgSummary } from "@/lib/putting-stats";
-import { getRoundsWithHoles, getUserProfile, syncPendingHoleSaves } from "@/lib/storage";
+import { getRoundsWithHoles, getUserProfile } from "@/lib/storage";
 import { LABELS, type Round } from "@/lib/types";
 
 export default function RoundsScreen() {
@@ -28,8 +30,9 @@ export default function RoundsScreen() {
   const [courseFilter, setCourseFilter] = useState<string>("all");
   const [baseline] = useBaseline(handicap);
 
+  const { refreshed } = useSyncStatus();
+
   const loadRounds = useCallback(async () => {
-    await syncPendingHoleSaves().catch(() => undefined);
     const [data, profile] = await Promise.all([
       getRoundsWithHoles(),
       getUserProfile().catch(() => null),
@@ -40,8 +43,9 @@ export default function RoundsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadRounds().finally(() => setLoading(false));
-    }, [loadRounds]),
+      loadRounds().catch((e) => console.warn("[rounds] load failed", e)).finally(() => setLoading(false));
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- 新しい記録が遅れて届いたら読み直す
+    }, [loadRounds, refreshed]),
   );
 
   const onRefresh = useCallback(async () => {
@@ -106,6 +110,8 @@ export default function RoundsScreen() {
               </Text>
             )}
           </View>
+
+          <SyncLine />
 
           {rounds.length === 0 ? (
             <View style={{ paddingVertical: 48, alignItems: "center" }}>
