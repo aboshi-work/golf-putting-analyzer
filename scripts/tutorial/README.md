@@ -18,11 +18,19 @@
 4. 合成: `python3 scripts/tutorial/compose.py 場面 録画 出力 live`（scan / replay / analysis も同じ）。後ろに秒を付けると、その時刻の絵だけを書く
 5. mp4 を `assets/video/tutorial-*.mp4`、一覧に出す絵を `assets/images/tutorial-*.webp` に置く。秒数や手順が変わったら `lib/tutorials.ts` も直す
 
-## 紹介動画（`app/intro.tsx`、ゴルフ中継風の1本）
+## 紹介動画（`app/intro.tsx`、ゴルフ中継風の1本・20.4秒）
 
-使い方の動画とは別の作り。カメラと球が動く場面を1コマずつ描き、芝の上の線と数字を重ねる。黒い帯と太字は使わない（「ださい」と言われてやめた）。
+使い方の動画とは別の作り。カメラと球とパターが動く場面を1コマずつ描き、芝の上の線と数字を重ねる。黒い帯と太字は使わない（「ださい」と言われてやめた）。
 
-1. 線: `npx tsx scripts/tutorial/lines.ts 線.json`。デモの記録から、いちばん損している向きをオレンジにする。**画面に出る割合（34回中8回＝24%）が変わったら、`promo.py` の文字も直す**
-2. スマホの中: 録画（上の 3 の `replay`）の 7.0 秒からを、時計の帯を足して 1170×2532 の連番 `画面/0001.png`〜（24コマ/秒・約4.7秒分）にする
-3. 場面: `HERO_ASSETS=素材 PUTTS=線.json SCREENS=画面 GLOW=1.7 blender -b -P scripts/tutorial/film.py -- 種類 場面/種類 1-200 40 80`（種類は line / sky / phone / cup。M4 で合わせて約1時間。途中で止めても続きから描ける。`1-200/12 10 25` で粗い試し描き）
-4. つなぐ: `python3 scripts/tutorial/promo.py 場面 使い方の動画の場面 録画 出力`（後ろに秒を付けると、その時刻の絵だけ）→ `intro.mp4` を `assets/video/`、始まりの絵を `assets/images/intro.webp` に置く
+1. 素材: `scripts/hero/README.md` の 1〜2（背景は 16k から切り出す。8k だと奥が粗い）
+2. 線: `npx tsx scripts/tutorial/lines.ts 線.json`。デモの記録から、いちばん損している向きをオレンジにする。**画面に出る割合（34回中8回＝24%）が変わったら、`promo.py` の文字も直す**
+3. スマホの中: 録画（上の 3 の `replay`）の 7.0 秒からを、時計の帯を足して 1170×2532 の連番 `元の画面/0001.png`〜（24コマ/秒・約4.7秒分）にし、`python3 scripts/tutorial/screens.py 元の画面 画面` で電波・電池・カメラの穴を足す
+4. 場面: `HERO_ASSETS=素材 PUTTS=線.json SCREENS=画面 GLOW=1.5 blender -b -P scripts/tutorial/film.py -- 種類 場面/種類 1-200 28 80`（種類は line / sky / phone / cup。途中で止めても続きから描ける。`1-200/12 10 34` で粗い試し描き）
+5. つなぐ: `python3 scripts/tutorial/promo.py 場面 使い方の動画の場面 録画 出力`（後ろに秒を付けると、その時刻の絵だけ）→ `intro.mp4` を `assets/video/`、始まりの絵を `assets/images/intro.webp` に置く
+
+本物らしさのために入れてある物:
+- 打つ人は画面に出さず、パター（文字やマークは無し）と影だけ。引き・当たり・送りは振り子の動きで、当たった時の速さから球が転がり出す
+- カップに落ちる球は、縁・旗竿・底に当たって弾む計算。音もその時刻と強さに合わせる
+- 線は、カメラのピントに合わせてぼかし、落ちている影の中では暗くする
+- カップの内側は、土の切り口（奥ほど暗い）の下に白い筒。切り口を明るい灰色にすると、低いカメラでは穴でなく石の板に見える
+- 芝の葉は穴の中で透明にしている。`transparent_max_bounces` を下げると、カップの壁に黒いひびが出る
