@@ -20,9 +20,12 @@ export type SideResult = {
   verified?: boolean;
 };
 
-let pending: { roundId?: string; results: SideResult[] } | null = null;
+/** cardId = 端末に残してある写真（lib/photo-box.ts）。保存できたら消す */
+type OcrSession = { roundId?: string; cardId?: string; results: SideResult[] };
 
-export function setOcrSession(value: { roundId?: string; results: SideResult[] }) {
+let pending: OcrSession | null = null;
+
+export function setOcrSession(value: OcrSession) {
   pending = value;
 }
 

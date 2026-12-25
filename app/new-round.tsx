@@ -43,6 +43,7 @@ function offsetYmd(daysOffset: number): string {
 
 /**
  * ラウンドの作成と、ラウンド情報（日付・コース・パター・グリーン・環境）の編集を1画面に集約。
+ *  - /new-round?mode=live              ラウンドを始める（保存すると1番ホールの入力へ）
  *  - /new-round                        新規作成（よく使う項目は前回の値を引き継ぎ、すぐカード撮影か手入力へ進める）
  *  - /new-round?edit=<id>              既存ラウンドの情報を編集（ホールの記録はそのまま）
  *  - /new-round?edit=<id>&after=scan   カードの読み取りから作ったラウンドに、続けて情報を入れる（「あとで」で飛ばせる）
@@ -53,7 +54,9 @@ export default function NewRoundScreen() {
   const { width: rawScreenW } = useWindowDimensions();
   const screenW = rawScreenW > 0 ? rawScreenW : 390;
   const contentW = Math.min(screenW, 720) - 32;
-  const { edit, after } = useLocalSearchParams<{ edit?: string; after?: string }>();
+  const { edit, after, mode } = useLocalSearchParams<{ edit?: string; after?: string; mode?: string }>();
+  /** ホームの「ラウンドを始める」から来た。撮影ではなく、ホールの入力へ進む */
+  const live = mode === "live";
   const afterScan = Boolean(edit) && after === "scan";
 
   const [putters, setPutters] = useState<Putter[]>([]);
@@ -84,7 +87,7 @@ export default function NewRoundScreen() {
 
   useEffect(() => {
     const loadData = async () => {
-      const [puttersData, coursesData] = await Promise.all([getPutters(), getCourses()]);
+      const [puttersData, coursesData] = await Promise.all([getPutters().catch(() => []), getCourses().catch(() => [])]);
       setPutters(puttersData);
       setCourses(coursesData);
       if (puttersData.length > 0) {
@@ -581,7 +584,7 @@ export default function NewRoundScreen() {
               <>
                 <Pressable
                   disabled={isSubmitting}
-                  onPress={() => void handleSubmit("manual")}
+                  onPress={() => void handleSubmit(live ? "scan" : "manual")}
                   accessibilityRole="button"
                   style={{
                     flex: 1,
@@ -596,11 +599,11 @@ export default function NewRoundScreen() {
                     opacity: isSubmitting ? 0.6 : 1,
                   }}
                 >
-                  <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "400" }}>手入力へ</Text>
+                  <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "400" }}>{live ? "撮影へ" : "手入力へ"}</Text>
                 </Pressable>
                 <Pressable
                   disabled={isSubmitting}
-                  onPress={() => void handleSubmit("scan")}
+                  onPress={() => void handleSubmit(live ? "manual" : "scan")}
                   accessibilityRole="button"
                   style={[
                     {
@@ -618,9 +621,9 @@ export default function NewRoundScreen() {
                     shadowPrimary,
                   ]}
                 >
-                  <IconSymbol name="camera.fill" size={18} color={colors.onPrimary} />
+                  {!live && <IconSymbol name="camera.fill" size={18} color={colors.onPrimary} />}
                   <Text style={{ color: colors.onPrimary, fontSize: 15, fontWeight: "600" }}>
-                    {isSubmitting ? "作成中..." : "保存して撮影へ"}
+                    {isSubmitting ? "作成中..." : live ? "1番ホールへ" : "保存して撮影へ"}
                   </Text>
                 </Pressable>
               </>

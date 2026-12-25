@@ -1,4 +1,4 @@
-import { supabase } from "@/lib/supabase";
+import { readStoredSession, supabase } from "@/lib/supabase";
 
 export type User = {
   id: number;
@@ -24,6 +24,11 @@ supabase.auth.onAuthStateChange((_event, session) => {
     _cachedTokenExpiry = 0;
   }
 });
+
+/** ログイン中の人の ID（圏外・期限切れでも、ログアウトしていなければ返す） */
+export async function getStoredUserId(): Promise<string | null> {
+  return (await readStoredSession())?.user.id ?? null;
+}
 
 /**
  * Get the current session access token from Supabase.

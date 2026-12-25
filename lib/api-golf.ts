@@ -13,6 +13,7 @@
 
 import { getApiBaseUrl } from "@/constants/oauth";
 import * as Auth from "@/lib/_core/auth";
+import { ApiError, OfflineError, knownOffline, withDeadline } from "./net-error";
 import {
   UserProfile,
   Putter,
@@ -25,57 +26,62 @@ import {
 
 // ─── Low-level tRPC HTTP helpers ──────────────────────────────────────────────
 
+const QUERY_TIMEOUT_MS = 20_000;
+const MUTATION_TIMEOUT_MS = 25_000;
+
 export async function trpcQuery<T>(path: string, input?: unknown): Promise<T> {
-  const token = await Auth.getSessionToken();
-  const baseUrl = getApiBaseUrl();
   // tRPC batch format: input must be keyed by batch index "0"
   const inputParam = encodeURIComponent(JSON.stringify({ "0": { json: input ?? null } }));
-  const url = `${baseUrl}/api/trpc/${path}?input=${inputParam}&batch=1`;
-  const res = await fetch(url, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-  });
-  return parseTrpcResponse<T>(res);
+  return request<T>(`${path}?input=${inputParam}&batch=1`, {}, QUERY_TIMEOUT_MS);
 }
 
 export async function trpcMutate<T>(path: string, input?: unknown): Promise<T> {
-  const token = await Auth.getSessionToken();
-  const baseUrl = getApiBaseUrl();
-  const url = `${baseUrl}/api/trpc/${path}?batch=1`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify({ "0": { json: input ?? null } }),
-  });
-  return parseTrpcResponse<T>(res);
+  return request<T>(`${path}?batch=1`, { method: "POST", body: JSON.stringify({ "0": { json: input ?? null } }) }, MUTATION_TIMEOUT_MS);
+}
+
+/** 返事をもらえなければ OfflineError、サーバーのエラーは ApiError にそろえる */
+async function request<T>(pathAndQuery: string, init: RequestInit, timeoutMs: number): Promise<T> {
+  if (knownOffline()) throw new OfflineError();
+  const abort = new AbortController();
+  const work = async () => {
+    const token = await Auth.getSessionToken();
+    // ログイン済みなのに通信用の鍵を更新できない = 認証のサーバーに届いていない
+    if (!token && (await Auth.getStoredUserId())) throw new OfflineError();
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/trpc/${pathAndQuery}`, {
+        ...init,
+        signal: abort.signal,
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      });
+      return { res, text: await res.text() };
+    } catch {
+      throw new OfflineError();
+    }
+  };
+  const { res, text } = await withDeadline(work(), timeoutMs, () => abort.abort());
+  return parseTrpcResponse<T>(res, text);
 }
 
 /**
  * tRPC(batch=1, superjson) のレスポンスを1件分に展開する。
  * JSONでない応答（API URL の設定ミスで HTML が返る等）はステータス付きの明確なエラーにする。
  */
-async function parseTrpcResponse<T>(res: Response): Promise<T> {
-  const text = await res.text();
+function parseTrpcResponse<T>(res: Response, text: string): T {
   let data: any;
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error(`API error ${res.status}: 非JSON応答（API URLの設定を確認してください）`);
+    throw new ApiError(`API error ${res.status}: 非JSON応答（API URLの設定を確認してください）`);
   }
   const item = Array.isArray(data) ? data[0] : data;
   if (item?.error) {
     // superjson wraps error in { json: { message, code, data } }
     const e = item.error;
     const msg = e?.json?.message ?? e?.message ?? JSON.stringify(e);
-    throw new Error(msg);
+    throw new ApiError(msg, e?.json?.data?.code ?? e?.data?.code ?? null);
   }
   if (!res.ok) {
-    throw new Error(`API error ${res.status}`);
+    throw new ApiError(`API error ${res.status}`);
   }
   return item?.result?.data?.json ?? item?.result?.data;
 }

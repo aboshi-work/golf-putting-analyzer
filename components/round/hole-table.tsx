@@ -27,7 +27,7 @@ function puttCell(p: PuttData | undefined): { main: string; sub: string } {
   const sub = [p.lineUD ? UD[p.lineUD] : "", p.lineLR ? LR[p.lineLR] : "", p.missLength === "short" ? "短" : p.missLength === "long" ? "長" : ""]
     .filter(Boolean)
     .join("");
-  return { main: m != null ? `${m}` : "–", sub };
+  return { main: m != null ? `${m}m` : sub ? "–" : "", sub };
 }
 
 export function HoleTable({
@@ -93,7 +93,7 @@ export function HoleTable({
             <Text style={{ flex: 0.8, textAlign: "center", color: colors.foreground, fontSize: 14, fontWeight: "400" }}>{puttFor ? PUTT_FOR_CARD[puttFor] : ""}</Text>
             {cells.map((c, j) => (
               <View key={j} style={{ flex: [1.2, 1.1, 0.9][j], alignItems: "center" }}>
-                <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "400", fontVariant: ["tabular-nums"] }}>{c.main ? `${c.main}m` : ""}</Text>
+                <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "400", fontVariant: ["tabular-nums"] }}>{c.main}</Text>
                 {c.sub ? <Text style={{ color: colors.muted, fontSize: 12 }}>{c.sub}</Text> : null}
               </View>
             ))}

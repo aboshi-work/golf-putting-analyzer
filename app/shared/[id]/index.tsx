@@ -1,6 +1,6 @@
 /** 見せてもらっている相手の分析とラウンド（見るだけ） */
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -101,7 +101,7 @@ export default function SharedScreen() {
               </View>
             </ScrollView>
           )}
-          <View accessibilityRole="tablist" style={{ flexDirection: "row", justifyContent: "center", borderTopWidth: 1, borderTopColor: colors.border, paddingBottom: Platform.OS === "web" ? 8 : insets.bottom }}>
+          <View accessibilityRole="tablist" style={{ flexDirection: "row", justifyContent: "center", borderTopWidth: 1, borderTopColor: colors.border, paddingBottom: Math.max(8, insets.bottom) }}>
             {(
               [
                 { id: "analysis", label: "分析" },

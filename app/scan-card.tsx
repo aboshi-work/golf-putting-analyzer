@@ -5,20 +5,24 @@
  * - 面を取り違えて撮っても、判定できた面に自動で入れ替える
  * - 読み取りはサーバー（Gemini + 画素判定）。結果は確認画面へ
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { TRPCClientError } from "@trpc/client";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 
 import { ScreenContainer } from "@/components/screen-container";
 import { SERIF_FONT } from "@/constants/theme";
+import { ConfirmBox } from "@/components/ui/confirm-box";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
 import { hapticLight } from "@/lib/haptics";
 import { prepareScorecardImage, type PreparedImage } from "@/lib/ocr-image";
+import { knownOffline } from "@/lib/net-error";
+import { keepCard, listCards, removeCard, type SavedCard } from "@/lib/photo-box";
 import { demoOcrResults } from "@/lib/demo-ocr";
 import { openPrintCard } from "@/lib/print-card";
 import { setOcrSession, type SideResult } from "@/lib/ocr-session";
@@ -38,7 +42,7 @@ const CARD_ASPECT = CARD_W / CARD_H;
 
 export default function ScanCardScreen() {
   const router = useRouter();
-  const { roundId } = useLocalSearchParams<{ roundId?: string }>();
+  const params = useLocalSearchParams<{ roundId?: string }>();
   const colors = useColors();
   const isDemo = useIsDemo();
   const { width: screenW } = useWindowDimensions();
@@ -55,6 +59,39 @@ export default function ScanCardScreen() {
   // 読み取り済みの結果（写真ごと）。片面だけ撮り直したとき、もう片面を読み直さない
   const doneRef = useRef(new Map<string, SideResult>());
   const analyze = trpc.ocr.analyzeCard.useMutation();
+  /** 電波が無くて読み取れず、端末に残してあるカード */
+  const [waiting, setWaiting] = useState<SavedCard[]>([]);
+  /** 残してあるカードを読み取り中なら、その控え */
+  const [resumed, setResumed] = useState<SavedCard | null>(null);
+  const roundId = params.roundId ?? resumed?.roundId;
+
+  useEffect(() => {
+    if (!isDemo) void listCards().then(setWaiting);
+  }, [isDemo]);
+
+  /** 残してある写真を枠に戻す。このあと「読み取る」を押してもらう */
+  const resume = (card: SavedCard) => {
+    const next: Record<CardSide, Shot | null> = { out: null, in: null };
+    for (const { side, prepared } of card.shots) next[side] = { uri: `data:${prepared.mimeType};base64,${prepared.base64}`, base64: prepared.base64, prepared };
+    setShots(next);
+    setResumed(card);
+    setError(null);
+    setNotice(null);
+  };
+
+  /** 読み取れなかった写真を端末に残す */
+  const keepForLater = async (entries: [CardSide, Shot][]) => {
+    try {
+      const kept = await Promise.all(entries.map(async ([side, shot]) => ({ side, prepared: shot.prepared ?? (await prepareScorecardImage(shot.uri, shot.base64)) })));
+      const card: SavedCard = { id: resumed?.id ?? `${Date.now()}`, roundId, savedAt: resumed?.savedAt ?? new Date().toISOString(), shots: kept };
+      await keepCard(card);
+      setResumed(card);
+      setWaiting(await listCards());
+      setNotice("電波が届かないか、読み取りが混み合っています。写真はこのスマホに残しました。時間を置いてこの画面を開き、「読み取る」を押してください。");
+    } catch {
+      setError("読み取れず、写真も残せませんでした。スマホの空き容量を確かめて、カードは捨てずに取っておいてください。");
+    }
+  };
 
   /** 画像を面に入れ、前処理して、判定した面が違えば入れ替える */
   const addShot = (side: CardSide, shot: Shot) => {
@@ -127,9 +164,12 @@ export default function ScanCardScreen() {
     const entries = (Object.entries(shots) as [CardSide, Shot | null][]).filter((e): e is [CardSide, Shot] => e[1] !== null);
     if (entries.length === 0) return;
     setError(null);
+    setNotice(null);
+    if (knownOffline()) return keepForLater(entries);
     setAnalyzing({ done: 0, total: entries.length });
     const results: SideResult[] = [];
     const failures: string[] = [];
+    let unreachable = false;
     await Promise.all(
       entries.map(async ([side, shot]) => {
         const cached = doneRef.current.get(shot.uri);
@@ -160,25 +200,30 @@ export default function ScanCardScreen() {
             failures.push(`${SIDE_INFO[side].title}: 読み取れませんでした。明るい場所で撮り直してください`);
           }
         } catch (e) {
-          failures.push(`${SIDE_INFO[side].title}: ${e instanceof Error ? e.message : String(e)}`);
+          // 圏外・時間切れ・AI の混雑・ログイン切れ。写真に問題があるわけではないので、残して後で読み直す
+          const code = e instanceof TRPCClientError ? e.data?.code : null;
+          if (code !== "BAD_REQUEST" && code !== "PAYLOAD_TOO_LARGE") unreachable = true;
+          else failures.push(`${SIDE_INFO[side].title}: ${e instanceof Error ? e.message : String(e)}`);
         } finally {
           setAnalyzing((a) => (a ? { ...a, done: a.done + 1 } : a));
         }
       }),
     );
     setAnalyzing(null);
+    if (unreachable) await keepForLater(entries);
     if (failures.length > 0) {
       // 片面でも読めなかったら、読めた面だけで先へ進めずに撮り直してもらう（半端な保存を防ぐ）
       setError(failures.join("\n"));
       return;
     }
+    if (unreachable) return;
     // 同じ面が2つになったら撮影した枠の面を信じる
     if (results.length === 2 && results[0].side === results[1].side) {
       results[0].side = entries[0][0];
       results[1].side = entries[1][0];
     }
     results.sort((a, b) => (a.side === "out" ? -1 : 1) - (b.side === "out" ? -1 : 1));
-    setOcrSession({ roundId, results });
+    setOcrSession({ roundId, cardId: resumed?.id, results });
     router.push("/ocr-review" as never);
   };
 
@@ -301,6 +346,14 @@ export default function ScanCardScreen() {
               <Text style={{ color: colors.foreground, fontSize: 14 }}>{notice}</Text>
             </View>
           )}
+          {waiting.filter((c) => c.id !== resumed?.id).map((c) => (
+            <WaitingCard
+              key={c.id}
+              card={c}
+              onResume={() => resume(c)}
+              onRemove={() => void removeCard(c.id).then(listCards).then(setWaiting)}
+            />
+          ))}
           <Text style={{ color: colors.foreground, fontSize: 16, lineHeight: 25 }}>カードを開いて、1枚ずつ撮ってください。片方だけでも読み取れます。</Text>
           <View style={{ flexDirection: "row", gap: 16 }}>
             {(["out", "in"] as CardSide[]).map((side) => (
@@ -399,6 +452,27 @@ function CardSlot({ side, shot, width, onCamera, onPick, onRemove }: { side: Car
       {shot && <TextButton label="撮り直す" onPress={onCamera} />}
       <TextButton label="写真から選ぶ" onPress={onPick} />
       {shot && <TextButton label="外す" onPress={onRemove} />}
+    </View>
+  );
+}
+
+/** 電波が無くて読み取れなかったカード */
+function WaitingCard({ card, onResume, onRemove }: { card: SavedCard; onResume: () => void; onRemove: () => void }) {
+  const colors = useColors();
+  const [confirm, setConfirm] = useState(false);
+  const d = new Date(card.savedAt);
+  const sides = card.shots.map((s) => (s.side === "out" ? "OUT" : "IN")).join("・");
+  return (
+    <View style={{ borderLeftWidth: 2, borderLeftColor: colors.warning, paddingLeft: 12 }}>
+      <Text style={{ color: colors.foreground, fontSize: 16, lineHeight: 25 }}>{`読み取り待ち　${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}の${sides}カード`}</Text>
+      {confirm ? (
+        <ConfirmBox message="この写真を消しますか？" detail="この操作は取り消せません" confirmLabel="消す" onConfirm={onRemove} onCancel={() => setConfirm(false)} />
+      ) : (
+        <View style={{ flexDirection: "row", gap: 24 }}>
+          <TextButton label="写真を開く" onPress={onResume} />
+          <TextButton label="消す" onPress={() => setConfirm(true)} />
+        </View>
+      )}
     </View>
   );
 }

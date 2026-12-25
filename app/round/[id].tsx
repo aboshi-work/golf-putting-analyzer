@@ -1,5 +1,5 @@
 /**
- * ラウンド詳細。結論（損得・パット数の内訳）→ グリーンマップ → カードと同じ並びの表。
+ * ラウンド詳細。結論（損得・パット数の内訳）→ グリーンでの振り返り → カードと同じ並びの表。
  * 未入力のラウンドでは「カードを撮影」「手入力」を大きく出す。
  */
 import { useCallback, useState } from "react";
@@ -12,16 +12,17 @@ import { ConfirmBox } from "@/components/ui/confirm-box";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { RoundResult, RoundTitle, useRoundView } from "@/components/round/round-view";
+import { SyncLine } from "@/components/sync-line";
 import { useColors } from "@/hooks/use-colors";
 import { useBaseline } from "@/hooks/use-baseline";
 import { shadowSm } from "@/lib/card-shadow";
 import { hapticSuccess } from "@/lib/haptics";
-import { deleteRound, getRoundWithPending, getUserProfile, resetRoundHoles } from "@/lib/storage";
+import { deleteRound, getRound, getUserProfile, resetRoundHoles } from "@/lib/storage";
 import type { Round } from "@/lib/types";
 
 export default function RoundDetailScreen() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, hole } = useLocalSearchParams<{ id: string; hole?: string }>();
   const colors = useColors();
   const { width: screenW } = useWindowDimensions();
   const contentW = Math.min(screenW, 760) - 48;
@@ -29,6 +30,7 @@ export default function RoundDetailScreen() {
   const [round, setRound] = useState<Round | null>(null);
   const [handicap, setHandicap] = useState<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"delete" | "reset" | null>(null);
   const [baseline] = useBaseline(handicap);
 
@@ -37,7 +39,7 @@ export default function RoundDetailScreen() {
       if (!id) return;
       let alive = true;
       setLoadError(null);
-      Promise.all([getRoundWithPending(id), getUserProfile().catch(() => null)])
+      Promise.all([getRound(id), getUserProfile().catch(() => null)])
         .then(([r, p]) => {
           if (!alive) return;
           if (r) setRound(r);
@@ -56,14 +58,19 @@ export default function RoundDetailScreen() {
   const onConfirm = async () => {
     if (!round || !confirm) return;
     if (confirm === "delete") {
-      await deleteRound(round.id);
-      hapticSuccess();
-      router.back();
+      if (await deleteRound(round.id)) {
+        hapticSuccess();
+        router.back();
+        return;
+      }
+      setConfirm(null);
+      setActionError("削除できませんでした。電波のある所でもう一度お試しください。");
       return;
     }
-    await resetRoundHoles(round.id);
+    const reset = await resetRoundHoles(round.id);
     setConfirm(null);
-    const r = await getRoundWithPending(round.id);
+    setActionError(reset ? null : "消去できませんでした。電波のある所でもう一度お試しください。");
+    const r = await getRound(round.id);
     setRound(r);
   };
 
@@ -91,6 +98,7 @@ export default function RoundDetailScreen() {
       <ScrollView contentContainerStyle={{ alignItems: "center", paddingBottom: 40 }}>
         <View style={{ width: contentW, gap: 16 }}>
           <Header onBack={() => router.back()} title={`${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`} />
+          <SyncLine />
           <View>
             <RoundTitle round={round} />
             <View style={{ flexDirection: "row" }}>
@@ -120,6 +128,7 @@ export default function RoundDetailScreen() {
                 round={round}
                 view={view}
                 baseline={baseline}
+                initialHole={Number(hole) || undefined}
                 onPressHole={(n) => router.push(`/hole-input/${round.id}?hole=${n}` as never)}
                 actions={
               <View style={{ flexDirection: "row", gap: 10 }}>
@@ -131,6 +140,7 @@ export default function RoundDetailScreen() {
             </>
           )}
 
+          {actionError && <ErrorBanner message={actionError} />}
           {confirm ? (
             <ConfirmBox
               message={confirm === "delete" ? "このラウンドを削除しますか？" : "ホールの記録をすべて消しますか？"}

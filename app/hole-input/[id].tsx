@@ -1,8 +1,10 @@
 /**
  * ホールの手入力（カードと同じ項目＋任意の詳しい記録）。
- *   何のパット？ → パット数 → 各パットの距離・傾斜・曲がり（1st が外れたら 短/長）
+ *   何のパット？ → パット数 → グリーンに 1st のボールを置く（距離・傾斜・曲がりが一度に決まる）→ 次のホールへ
+ *   コースで急いで使うので、ここまでの4回で進める。ショート/オーバー・2nd・3rd は任意で、後からも足せる
+ *   日なた・手袋で使えるように、ここまでの部品は高さ56以上・薄い灰色の文字なし・1画面に収める（グリーンの高さで調整）
  *   「詳しく（任意）」: 2段のライン・外れた方向（5方向）・タッチ・メンタル。ホールごとに乗せたショットの距離
- * ホールを移るたびにそのホールだけ保存する（圏外なら端末に保留して後で送信）。
+ * ホールを移るたびにそのホールだけ保存する（先に端末へ保存し、送信はうしろで行う）。
  * 距離は m で入力。「歩」に切り替えるとプロフィールの歩幅で m に換算する。
  */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -10,17 +12,19 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput,
 import { useLocalSearchParams, useRouter } from "expo-router";
 
 import { ScreenContainer } from "@/components/screen-container";
-import { SERIF_FONT } from "@/constants/theme";
+import { NUM_LIGHT } from "@/constants/theme";
 import { ErrorBanner } from "@/components/ui/error-banner";
+import { BallPad } from "@/components/green/ball-pad";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useDivergingColors } from "@/components/analysis/charts";
 import { formatStrokes } from "@/components/analysis/ui";
 import { useColors } from "@/hooks/use-colors";
 import { useBaseline } from "@/hooks/use-baseline";
+import { useSyncStatus } from "@/hooks/use-sync-status";
 import { hapticLight, hapticSuccess } from "@/lib/haptics";
 import { buildHole, holeToEntry, type HoleEntry, type PuttEntry } from "@/lib/putting";
 import { BASELINES, expectedPutts } from "@/lib/putting-stats";
-import { getRoundWithPending, getUserProfile, saveHolesForRound } from "@/lib/storage";
+import { getRound, getUserProfile, saveHolesForRound } from "@/lib/storage";
 import type { MissDirection, MissLength, Round, Scale5, ScoreResult, SlopeLeftRight, SlopeUpDown } from "@/lib/types";
 
 const PUTT_FOR_OPTIONS: { value: ScoreResult; label: string; code: string }[] = [
@@ -45,16 +49,11 @@ const MISS_OPTIONS: { value: MissLength; label: string }[] = [
   { value: "long", label: "オーバー" },
 ];
 const ORDINAL = ["1st", "2nd", "3rd"];
-const DIST_PRESETS_M = [
-  [1, 2, 3, 5, 8, 10, 15],
-  [0.5, 1, 1.5, 2, 3],
-  [0.5, 1, 1.5, 2],
-];
-const DIST_PRESETS_STEP = [
-  [1, 2, 4, 6, 10, 15],
-  [1, 2, 3, 4],
-  [1, 2, 3],
-];
+/** ラウンド中に押す部品の高さ（手袋でも押せる大きさ） */
+const BIG = 56;
+const HOLE_W = 50;
+/** グリーンのほかに1画面へ収める物の高さ: 何のパット・パット数・グリーンの下の段と、下に続きがあると分かる分 */
+const AROUND_GREEN = 32 + BIG + 8 + BIG + 10 + 10 + BIG + 26;
 /** 2段のライン（詳しく） */
 const UD2_OPTIONS: { value: SlopeUpDown; label: string }[] = [
   { value: "up_down", label: "上って下る" },
@@ -97,7 +96,7 @@ function emptyDraft(holeNumber: number): Draft {
 function shiftLabel(puttFor: ScoreResult | null, i: number): string {
   if (!puttFor) return "";
   const idx = Math.min(4, PUTT_FOR_OPTIONS.findIndex((o) => o.value === puttFor) + i);
-  return `${PUTT_FOR_OPTIONS[idx].label}パット`;
+  return PUTT_FOR_OPTIONS[idx].label;
 }
 
 export default function HoleInputScreen() {
@@ -105,8 +104,12 @@ export default function HoleInputScreen() {
   const { id, hole } = useLocalSearchParams<{ id: string; hole?: string }>();
   const colors = useColors();
   const pal = useDivergingColors();
-  const { width: screenW } = useWindowDimensions();
-  const contentW = Math.min(screenW, 720) - 32;
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  const padW = Math.min(screenW, 720);
+  const contentW = padW - 32;
+  /** 入力欄が使える高さ。文字盤が出て縮んだときは無視して、グリーンの大きさを変えない */
+  const [bodyH, setBodyH] = useState(0);
+  const greenH = Math.round(Math.max(190, Math.min(padW * 0.86, 400, (bodyH || screenH - 180) - AROUND_GREEN)));
 
   const [round, setRound] = useState<Round | null>(null);
   const [stride, setStride] = useState(0.75);
@@ -118,14 +121,17 @@ export default function HoleInputScreen() {
   const [unit, setUnit] = useState<"m" | "step">("m");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   /** 「詳しく」を開いているパット（`${hole}-${i}`）。記録があるパットは最初から開く */
   const [detailOpen, setDetailOpen] = useState<Set<string>>(new Set());
+  /** グリーンに置いているパット（0 = 1st） */
+  const [active, setActive] = useState(0);
+  const { unsent } = useSyncStatus();
   const stripRef = useRef<ScrollView>(null);
+  const bodyRef = useRef<ScrollView>(null);
 
   useEffect(() => {
     if (!id) return;
-    Promise.all([getRoundWithPending(id), getUserProfile().catch(() => null)])
+    Promise.all([getRound(id), getUserProfile().catch(() => null)])
       .then(([r, p]) => {
         if (!r) {
           setError("ラウンドが見つかりません");
@@ -145,8 +151,8 @@ export default function HoleInputScreen() {
   }, [id]);
 
   useEffect(() => {
-    stripRef.current?.scrollTo({ x: Math.max(0, (current - 3) * 50), animated: true });
-  }, [current]);
+    stripRef.current?.scrollTo({ x: Math.max(0, (current - 3) * HOLE_W), animated: true });
+  }, [current, round?.id]);
 
   const draft = drafts[current];
 
@@ -167,6 +173,13 @@ export default function HoleInputScreen() {
     }));
   };
 
+  /** グリーンに置いた位置から、距離とラインをまとめて入れる */
+  const place = (i: number, meters: number, line: Pick<PuttEntry, "lineUD" | "lineLR">) => {
+    const value = unit === "step" ? Math.max(1, Math.round(meters / stride)) : meters;
+    setDist(i, String(value));
+    if (i < 2) setPutt(i, line);
+  };
+
   const preview = useMemo(() => {
     if (!draft || draft.totalPutts === 0) return null;
     const first = draft.putts[0]?.meters;
@@ -180,8 +193,7 @@ export default function HoleInputScreen() {
     setError(null);
     try {
       const built = buildHole(draft);
-      const res = await saveHolesForRound(round.id, [built]);
-      setNotice(res.queued ? "電波が無いため端末に保存しました。接続が戻ると自動で送信します。" : null);
+      await saveHolesForRound(round.id, [built]);
       setRound((r) => (r ? { ...r, holes: r.holes.map((h) => (h.holeNumber === current ? built : h)) } : r));
       setDirty((prev) => {
         const next = new Set(prev);
@@ -208,6 +220,8 @@ export default function HoleInputScreen() {
       return;
     }
     setCurrent(target);
+    setActive(0);
+    bodyRef.current?.scrollTo({ y: 0, animated: false });
   };
 
   if (!round || !draft) {
@@ -219,321 +233,231 @@ export default function HoleInputScreen() {
   }
 
   const recorded = Math.min(3, draft.totalPutts);
+  const i = Math.min(active, Math.max(0, recorded - 1));
+  const p = draft.putts[i];
+  const holed = i + 1 === draft.totalPutts;
+  const nudge = (d: 1 | -1) => {
+    const step = unit === "step" ? 1 : i === 0 ? 0.5 : 0.1;
+    hapticLight();
+    setDist(i, String(Math.max(step, Math.round(((Number(draft.distText[i]) || 0) + d * step) * 10) / 10)));
+  };
+  const played = Object.values(drafts).filter((d) => d.totalPutts > 0);
+  const nextPutt = i + 1 < recorded;
+  const nextLabel = saving ? "保存中…" : current === 18 ? "保存して完了" : `${current + 1}番へ`;
+  const puttName = (k: number) => `${ORDINAL[k]}${draft.putts[k].meters != null ? ` ${draft.putts[k].meters}m` : ""}`;
 
   return (
     <ScreenContainer edges={["top", "left", "right", "bottom"]}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         {/* ヘッダー */}
-        <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 8, paddingTop: 6, gap: 4 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 8, paddingTop: 4, gap: 4 }}>
           <Pressable onPress={() => void go("finish")} accessibilityRole="button" accessibilityLabel="保存して戻る" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
             <IconSymbol name="arrow.left" size={24} color={colors.foreground} />
           </Pressable>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.foreground, fontSize: 17, fontWeight: "600" }} numberOfLines={1}>{round.courseName}</Text>
-            <Text style={{ color: colors.muted, fontSize: 13 }}>{`${round.date.replace(/-/g, "/")}・カードと同じ順で入力`}</Text>
+            <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "600" }} numberOfLines={1}>{round.courseName}</Text>
+            <Text style={{ color: colors.foreground, fontSize: 15 }}>{`${played.length}ホール・${played.reduce((n, d) => n + d.totalPutts, 0)}パット${unsent ? `・${unsent}` : ""}`}</Text>
           </View>
-          <Pressable onPress={() => void go("finish")} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: "center", borderRadius: 6, backgroundColor: colors.primary }}>
-            <Text style={{ color: colors.onPrimary, fontSize: 15, fontWeight: "600" }}>完了</Text>
+          <Pressable onPress={() => void go("finish")} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center" }}>
+            <Text style={{ color: colors.primary, fontSize: 16, fontWeight: "600" }}>完了</Text>
           </Pressable>
         </View>
 
         {/* ホール選択 */}
-        <ScrollView ref={stripRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 10, gap: 6 }}
-          // Web では flexShrink の既定が 1 なので、下の ScrollView に押されて「2打」の段が切れていた
-          style={{ flexGrow: 0, flexShrink: 0 }}>
-          {Array.from({ length: 18 }, (_, i) => i + 1).map((n) => {
+        <ScrollView ref={stripRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 10 }}
+          // Web では flexShrink の既定が 1 なので、下の ScrollView に押されて下の段が切れていた
+          style={{ flexGrow: 0, flexShrink: 0, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+          {Array.from({ length: 18 }, (_, k) => k + 1).map((n) => {
             const d = drafts[n];
             const filled = d && d.totalPutts > 0;
-            const active = n === current;
+            const on = n === current;
             return (
               <Pressable
                 key={n}
                 onPress={() => void go(n)}
                 accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={`${n}番ホール${filled ? `、${d.totalPutts}パット` : ""}`}
-                style={{
-                  width: 44,
-                  height: 52,
-                  borderRadius: 6,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: active ? colors.foreground : filled ? colors.surface : "transparent",
-                  borderWidth: 1,
-                  borderColor: active ? colors.foreground : filled ? "transparent" : colors.border,
-                }}
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`${n}番ホール${filled ? `、${d.totalPutts}パット` : "、未入力"}`}
+                style={{ width: HOLE_W, height: BIG, alignItems: "center", justifyContent: "center", borderBottomWidth: 2, borderBottomColor: on ? colors.foreground : "transparent" }}
               >
-                <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 16, fontWeight: active ? "600" : "400" }}>{n}</Text>
-                <Text style={{ color: active ? colors.background : colors.muted, fontSize: 11, fontWeight: active ? "600" : "400" }}>{filled ? `${d.totalPutts}打` : "–"}</Text>
+                <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: on ? "600" : "400" }}>{`${n}番`}</Text>
+                <Text style={{ color: filled ? colors.foreground : colors.muted, fontSize: 20, lineHeight: 24, ...NUM_LIGHT }}>{filled ? `${d.totalPutts}` : "–"}</Text>
               </Pressable>
             );
           })}
         </ScrollView>
 
-        <ScrollView contentContainerStyle={{ alignItems: "center", paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
-          <View style={{ width: contentW, gap: 14 }}>
+        <ScrollView ref={bodyRef} onLayout={(e) => { const h = e.nativeEvent.layout.height; setBodyH((v) => Math.max(v, h)); }} contentContainerStyle={{ alignItems: "center", paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+          <View style={{ width: contentW, gap: 8, paddingTop: 6, paddingBottom: 10 }}>
             {error && <ErrorBanner message={error} />}
-            {notice && (
-              <View style={{ padding: 12, borderRadius: 6, backgroundColor: `${colors.warning}1A`, borderWidth: 1, borderColor: `${colors.warning}55` }}>
-                <Text style={{ color: colors.foreground, fontSize: 14 }}>{notice}</Text>
-              </View>
-            )}
-
-            <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
-              <Text accessibilityRole="header" style={{ color: colors.foreground, fontFamily: SERIF_FONT, fontSize: 30, fontWeight: "600" }}>{`${current}番`}</Text>
-              {preview != null && (
-                <Text style={{ color: preview >= 0 ? pal.gain : pal.loss, fontSize: 16, fontWeight: "600" }}>
-                  {`このホール ${formatStrokes(preview, 2)}打（${BASELINES[baseline].short}比）`}
-                </Text>
-              )}
-            </View>
-
-            <Field label="何のパット？" hint="1打目のパットが入れば何のスコアか">
+            <Text style={{ height: 18, marginBottom: -2, color: colors.foreground, fontSize: 15, lineHeight: 18 }}>1打目が入れば</Text>
+            <Options big options={PUTT_FOR_OPTIONS.map((o) => ({ value: o.value, label: o.label }))} value={draft.puttFor} onChange={(v) => update((d) => ({ ...d, puttFor: v }))} />
+            <Row label="パット数">
               <Options
-                options={PUTT_FOR_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-                value={draft.puttFor}
-                onChange={(v) => update((d) => ({ ...d, puttFor: v as ScoreResult | null }))}
+                big
+                options={["1", "2", "3", "4", "5"].map((n) => ({ value: n, label: n === "5" ? "5+" : n }))}
+                value={draft.totalPutts > 0 ? String(Math.min(5, draft.totalPutts)) : null}
+                onChange={(v) => {
+                  update((d) => ({ ...d, totalPutts: Number(v ?? 0) }));
+                  setActive(0);
+                }}
               />
-            </Field>
-
-            <Field label="パット数">
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <Pressable
-                    key={n}
-                    onPress={() => update((d) => ({ ...d, totalPutts: d.totalPutts === n ? 0 : n }))}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: draft.totalPutts === n }}
-                    style={{
-                      flex: 1,
-                      height: 56,
-                      borderRadius: 6,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor: draft.totalPutts === n ? colors.foreground : colors.surface,
-                      borderWidth: 1,
-                      borderColor: draft.totalPutts === n ? colors.foreground : colors.border,
-                    }}
-                  >
-                    <Text style={{ color: draft.totalPutts === n ? colors.background : colors.foreground, fontSize: 22, fontWeight: draft.totalPutts === n ? "600" : "400" }}>{n === 5 ? "5+" : n}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </Field>
-
-            {recorded > 0 && (
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 8 }}>
-                <Text style={{ color: colors.muted, fontSize: 14 }}>距離の単位</Text>
-                <MiniToggle
-                  options={[
-                    { value: "m", label: "m" },
-                    { value: "step", label: `歩（${stride}m）` },
-                  ]}
-                  value={unit}
-                  onChange={(u) => {
-                    setUnit(u as "m" | "step");
-                    // 表示中の数字を新しい単位に合わせて書き直す
-                    update((d) => ({
-                      ...d,
-                      distText: d.putts.map((p) =>
-                        p.meters == null ? "" : u === "step" ? String(Math.round(p.meters / stride)) : String(p.meters),
-                      ),
-                    }));
-                  }}
-                />
-              </View>
-            )}
-
-            {Array.from({ length: recorded }, (_, i) => {
-              const p = draft.putts[i];
-              const holed = i + 1 === draft.totalPutts;
-              return (
-                <View key={i} style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 20, paddingBottom: 8, gap: 12 }}>
-                  <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
-                    <Text style={{ color: colors.foreground, fontSize: 18, fontWeight: "600" }}>{`${ORDINAL[i]} パット`}</Text>
-                    <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "400" }}>
-                      {[shiftLabel(draft.puttFor, i), holed ? "カップイン" : "外れ"].filter(Boolean).join("・")}
-                    </Text>
-                  </View>
-                  <View style={{ gap: 8 }}>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                      <Pressable
-                        onPress={() => {
-                          const step = unit === "m" ? 0.5 : 1;
-                          const cur = Number(draft.distText[i]) || 0;
-                          const next = Math.max(step, Math.round((cur - step) * 10) / 10);
-                          hapticLight();
-                          setDist(i, String(next));
-                        }}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${ORDINAL[i]}パットの距離を減らす`}
-                        style={{
-                          width: 46,
-                          height: 50,
-                          borderRadius: 6,
-                          backgroundColor: colors.surface,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <IconSymbol name="minus" size={20} color={colors.foreground} />
-                      </Pressable>
-                      <TextInput
-                        value={draft.distText[i]}
-                        onChangeText={(t) => setDist(i, t)}
-                        keyboardType="decimal-pad"
-                        inputMode="decimal"
-                        placeholder={unit === "m" ? (i === 0 ? "例 8" : "例 1.2") : "歩数"}
-                        placeholderTextColor={colors.muted}
-                        accessibilityLabel={`${ORDINAL[i]}パットの距離`}
-                        style={{
-                          flex: 1,
-                          minWidth: 0,
-                          height: 50,
-                          borderRadius: 6,
-                          backgroundColor: colors.surface,
-                          paddingHorizontal: 10,
-                          fontSize: 22,
-                          fontWeight: "600",
-                          textAlign: "center",
-                          fontVariant: ["tabular-nums"],
-                          color: colors.foreground,
-                        }}
-                      />
-                      <Pressable
-                        onPress={() => {
-                          const step = unit === "m" ? 0.5 : 1;
-                          const cur = Number(draft.distText[i]) || 0;
-                          const next = Math.round((cur + step) * 10) / 10;
-                          hapticLight();
-                          setDist(i, String(next));
-                        }}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${ORDINAL[i]}パットの距離を増やす`}
-                        style={{
-                          width: 46,
-                          height: 50,
-                          borderRadius: 6,
-                          backgroundColor: colors.surface,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <IconSymbol name="plus" size={20} color={colors.foreground} />
-                      </Pressable>
-                      <Text style={{ color: colors.muted, fontSize: 15, fontWeight: "400", minWidth: unit === "m" ? 20 : 54 }}>
-                        {unit === "m" ? "m" : p.meters != null ? `= ${p.meters}m` : "歩"}
-                      </Text>
-                    </View>
-                    {/* よく使う距離のワンタップ選択 */}
-                    <View style={{ flexDirection: "row", gap: 5 }}>
-                      {(unit === "m" ? DIST_PRESETS_M[i] : DIST_PRESETS_STEP[i]).map((val) => {
-                        const active = Number(draft.distText[i]) === val && draft.distText[i] !== "";
-                        return (
-                          <Pressable
-                            key={val}
-                            onPress={() => {
-                              hapticLight();
-                              setDist(i, String(val));
-                            }}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: active }}
-                            style={{
-                              flex: 1,
-                              minWidth: 0,
-                              minHeight: 40,
-                              borderRadius: 6,
-                              borderWidth: 1,
-                              borderColor: active ? colors.foreground : colors.border,
-                              backgroundColor: active ? colors.foreground : colors.background,
-                              alignItems: "center",
-                              justifyContent: "center",
-                            }}
-                          >
-                            <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 14, fontWeight: active ? "600" : "400", fontVariant: ["tabular-nums"] }}>
-                              {unit === "m" ? `${val}m` : `${val}歩`}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-                  {i < 2 && (
-                    <>
-                      <Options options={UD_OPTIONS} value={p.lineUD ?? null} onChange={(v) => setPutt(i, { lineUD: v as SlopeUpDown | null })} />
-                      <Options options={LR_OPTIONS} value={p.lineLR ?? null} onChange={(v) => setPutt(i, { lineLR: v as SlopeLeftRight | null })} />
-                    </>
-                  )}
-                  {i === 0 && !holed && (
-                    <Options options={MISS_OPTIONS} value={p.missLength ?? null} onChange={(v) => setPutt(i, { missLength: v as MissLength | null })} />
-                  )}
-                  <PuttDetail
-                    putt={p}
-                    holed={holed}
-                    showLine={i < 2}
-                    open={detailOpen.has(`${current}-${i}`) || hasDetail(p)}
-                    onToggle={() =>
-                      setDetailOpen((prev) => {
-                        const next = new Set(prev);
-                        const key = `${current}-${i}`;
-                        if (next.has(key)) next.delete(key);
-                        else next.add(key);
-                        return next;
-                      })
-                    }
-                    onChange={(patch) => setPutt(i, patch)}
-                  />
-                </View>
-              );
-            })}
-            {recorded > 0 && (
-              <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 20, gap: 8 }}>
-                <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "600" }}>グリーンに乗せたショットの距離（任意）</Text>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                  <TextInput
-                    value={draft.approachText}
-                    onChangeText={(t) => {
-                      const clean = t.replace(/[^0-9]/g, "").slice(0, 3);
-                      const n = Number(clean);
-                      update((d) => ({ ...d, approachText: clean, approachYards: clean && n > 0 ? n : null }));
-                    }}
-                    keyboardType="number-pad"
-                    inputMode="numeric"
-                    placeholder="例 120"
-                    placeholderTextColor={colors.muted}
-                    accessibilityLabel="グリーンに乗せたショットの距離（ヤード）"
-                    style={{ flex: 1, height: 48, borderRadius: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background, paddingHorizontal: 14, fontSize: 18, fontWeight: "600", color: colors.foreground }}
-                  />
-                  <Text style={{ color: colors.muted, fontSize: 16, fontWeight: "400", width: 64 }}>yd</Text>
-                </View>
-                <Text style={{ color: colors.muted, fontSize: 13 }}>乗せたショットの距離と 1st パットの距離から、ショットの精度とパットの関係を見られます。</Text>
-              </View>
-            )}
-            {draft.totalPutts > 3 && (
-              <Text style={{ color: colors.muted, fontSize: 14 }}>4打目以降の距離は記録しません（カードと同じ）。</Text>
-            )}
+            </Row>
           </View>
+
+          {recorded === 0 ? (
+            <Text style={{ width: contentW, color: colors.foreground, fontSize: 17, lineHeight: 28, paddingVertical: 20 }}>
+              パット数を選ぶと、グリーンが出ます。1打目を打った場所を押せば、次のホールへ進めます。
+            </Text>
+          ) : (
+            <>
+              <BallPad key={`${current}-${i}`} width={padW} height={greenH} stroke={i + 1} putt={p} onPlace={(m, line) => place(i, m, line)} />
+
+              <View style={{ width: contentW, gap: 10, paddingTop: 10 }}>
+                {i > 0 ? (
+                  <Options big options={ORDINAL.slice(0, recorded).map((o, k) => ({ value: o, label: puttName(k) }))} value={ORDINAL[i]} onChange={(v) => v && setActive(ORDINAL.indexOf(v))} />
+                ) : holed ? null : (
+                  <Row label="外れ方">
+                    <Options big options={MISS_OPTIONS} value={p.missLength ?? null} onChange={(v) => setPutt(0, { missLength: v })} />
+                  </Row>
+                )}
+                <Text style={{ color: colors.foreground, fontSize: 15, fontWeight: "600", marginTop: 2 }}>{`${[ORDINAL[i], shiftLabel(draft.puttFor, i)].filter(Boolean).join("・")}を細かく直す（任意）`}</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <StepButton icon="minus" label={`${ORDINAL[i]}パットの距離を減らす`} onPress={() => nudge(-1)} />
+                  <TextInput
+                    value={draft.distText[i]}
+                    onChangeText={(t) => setDist(i, t)}
+                    keyboardType="decimal-pad"
+                    inputMode="decimal"
+                    placeholder={unit === "m" ? "距離" : "歩数"}
+                    placeholderTextColor={colors.muted}
+                    accessibilityLabel={`${ORDINAL[i]}パットの距離`}
+                    style={{ flex: 1, minWidth: 0, height: 48, borderRadius: 6, backgroundColor: colors.surface, fontSize: 24, textAlign: "center", color: colors.foreground, ...NUM_LIGHT }}
+                  />
+                  <StepButton icon="plus" label={`${ORDINAL[i]}パットの距離を増やす`} onPress={() => nudge(1)} />
+                  <MiniToggle
+                    options={[
+                      { value: "m", label: "m" },
+                      { value: "step", label: "歩" },
+                    ]}
+                    value={unit}
+                    onChange={(u) => {
+                      setUnit(u as "m" | "step");
+                      // 表示中の数字を新しい単位に合わせて書き直す
+                      setDrafts((prev) => ({
+                        ...prev,
+                        [current]: {
+                          ...prev[current],
+                          distText: prev[current].putts.map((q) => (q.meters == null ? "" : u === "step" ? String(Math.round(q.meters / stride)) : String(q.meters))),
+                        },
+                      }));
+                    }}
+                  />
+                </View>
+                {unit === "step" && <Text style={{ color: colors.muted, fontSize: 13 }}>{`1歩 = ${stride}m で計算（設定で変えられます）`}</Text>}
+                {i < 2 && (
+                  <View style={{ flexDirection: "row", gap: 12 }}>
+                    <View style={{ flex: 1 }}>
+                      <Options options={UD_OPTIONS} value={p.lineUD ?? null} onChange={(v) => setPutt(i, { lineUD: v })} small />
+                    </View>
+                    <View style={{ flex: 1.16 }}>
+                      <Options options={LR_OPTIONS} value={p.lineLR ?? null} onChange={(v) => setPutt(i, { lineLR: v })} small />
+                    </View>
+                  </View>
+                )}
+                {preview != null && (
+                  <Text style={{ color: preview >= 0 ? pal.gain : pal.loss, fontSize: 15, lineHeight: 24 }}>{`このホールの損得 ${formatStrokes(preview, 2)}打（${BASELINES[baseline].short}比）`}</Text>
+                )}
+                <PuttDetail
+                  putt={p}
+                  holed={holed}
+                  showLine={i < 2}
+                  open={detailOpen.has(`${current}-${i}`) || hasDetail(p)}
+                  onToggle={() =>
+                    setDetailOpen((prev) => {
+                      const next = new Set(prev);
+                      const key = `${current}-${i}`;
+                      if (next.has(key)) next.delete(key);
+                      else next.add(key);
+                      return next;
+                    })
+                  }
+                  onChange={(patch) => setPutt(i, patch)}
+                />
+                <View style={{ borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 14, gap: 8 }}>
+                  <Text style={{ color: colors.foreground, fontSize: 15 }}>グリーンに乗せたショットの距離（任意）</Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    <TextInput
+                      value={draft.approachText}
+                      onChangeText={(t) => {
+                        const clean = t.replace(/[^0-9]/g, "").slice(0, 3);
+                        const n = Number(clean);
+                        update((d) => ({ ...d, approachText: clean, approachYards: clean && n > 0 ? n : null }));
+                      }}
+                      keyboardType="number-pad"
+                      inputMode="numeric"
+                      placeholder="例 120"
+                      placeholderTextColor={colors.muted}
+                      accessibilityLabel="グリーンに乗せたショットの距離（ヤード）"
+                      style={{ flex: 1, minWidth: 0, height: 48, borderRadius: 6, backgroundColor: colors.surface, paddingHorizontal: 14, fontSize: 20, color: colors.foreground, ...NUM_LIGHT }}
+                    />
+                    <Text style={{ color: colors.muted, fontSize: 16, width: 30 }}>yd</Text>
+                  </View>
+                </View>
+                {draft.totalPutts > 3 && <Text style={{ color: colors.muted, fontSize: 14 }}>4打目以降の距離は記録しません（カードと同じ）。</Text>}
+              </View>
+            </>
+          )}
         </ScrollView>
 
-        {/* 前後の移動 */}
-        <View style={{ flexDirection: "row", gap: 10, padding: 12, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface }}>
-          <Pressable
-            disabled={current === 1 || saving}
-            onPress={() => void go(current - 1)}
-            style={{ flex: 1, minHeight: 52, borderRadius: 6, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border, opacity: current === 1 ? 0.4 : 1 }}
-          >
-            <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "600" }}>← 前のホール</Text>
-          </Pressable>
-          <Pressable
-            disabled={saving}
-            onPress={() => void go(current === 18 ? "finish" : current + 1)}
-            style={{ flex: 1.4, minHeight: 52, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary, opacity: saving ? 0.7 : 1 }}
-          >
-            <Text style={{ color: colors.onPrimary, fontSize: 16, fontWeight: "600" }}>{saving ? "保存中…" : current === 18 ? "保存して完了" : "保存して次へ →"}</Text>
-          </Pressable>
+        {/* 右は必ず次のホールへ。2nd・3rd は入れたい人だけ左から */}
+        <View style={{ borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background }}>
+          <View style={{ width: padW, alignSelf: "center", flexDirection: "row", gap: 10, paddingHorizontal: 16, paddingVertical: 8 }}>
+            {nextPutt && (
+              <Pressable
+                disabled={saving}
+                onPress={() => {
+                  hapticLight();
+                  setActive(i + 1);
+                  bodyRef.current?.scrollTo({ y: 0, animated: false });
+                }}
+                accessibilityRole="button"
+                style={({ pressed }) => ({ flex: 1, minHeight: 58, borderRadius: 6, borderWidth: 1, borderColor: colors.primary, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
+              >
+                <Text style={{ color: colors.primary, fontSize: 16, fontWeight: "600" }}>{draft.putts[i + 1].meters != null ? puttName(i + 1) : `${ORDINAL[i + 1]} も入れる`}</Text>
+              </Pressable>
+            )}
+            <Pressable
+              disabled={saving}
+              onPress={() => void go(current === 18 ? "finish" : current + 1)}
+              accessibilityRole="button"
+              style={{ flex: 1.4, minHeight: 58, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: colors.primary, opacity: saving ? 0.7 : 1 }}
+            >
+              <Text style={{ color: colors.onPrimary, fontSize: 19, fontWeight: "600" }}>{nextLabel}</Text>
+            </Pressable>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </ScreenContainer>
+  );
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  const colors = useColors();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center" }}>
+      <Text style={{ width: 70, color: colors.foreground, fontSize: 15 }}>{label}</Text>
+      <View style={{ flex: 1 }}>{children}</View>
+    </View>
+  );
+}
+
+function StepButton({ icon, label, onPress }: { icon: "minus" | "plus"; label: string; onPress: () => void }) {
+  const colors = useColors();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => ({ width: 52, height: 48, borderRadius: 6, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+      <IconSymbol name={icon} size={20} color={colors.foreground} />
+    </Pressable>
   );
 }
 
@@ -651,43 +575,26 @@ function MissDirectionPad({ value, onChange }: { value: MissDirection | null; on
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+/** 横に並んだ選択肢。もう一度押すと外す */
+function Options<T extends string>({ options, value, onChange, small, big }: { options: { value: T; label: string }[]; value: T | null; onChange: (v: T | null) => void; small?: boolean; big?: boolean }) {
   const colors = useColors();
+  const { width: screenW } = useWindowDimensions();
   return (
-    <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-        <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: "600" }}>{label}</Text>
-        {hint ? <Text style={{ color: colors.muted, fontSize: 13 }}>{hint}</Text> : null}
-      </View>
-      {children}
-    </View>
-  );
-}
-
-function Options<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T | null; onChange: (v: T | null) => void }) {
-  const colors = useColors();
-  return (
-    <View style={{ flexDirection: "row", gap: 6 }}>
+    <View style={{ flexDirection: "row", gap: big ? 4 : 0, borderRadius: 6, backgroundColor: big ? undefined : colors.surface }}>
       {options.map((o) => {
         const active = value === o.value;
         return (
           <Pressable
             key={o.value}
-            onPress={() => onChange(active ? null : o.value)}
+            onPress={() => {
+              hapticLight();
+              onChange(active ? null : o.value);
+            }}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
-            style={{
-              flex: 1,
-              minHeight: 46,
-              borderRadius: 6,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: active ? colors.foreground : colors.background,
-              borderWidth: 1,
-              borderColor: active ? colors.foreground : colors.border,
-            }}
+            style={{ flexGrow: small ? o.label.length + 1 : 1, flexBasis: 0, minHeight: big ? BIG : 44, borderRadius: 6, borderWidth: big ? 1 : 0, borderColor: active ? colors.foreground : colors.muted, alignItems: "center", justifyContent: "center", backgroundColor: active ? colors.foreground : "transparent" }}
           >
-            <Text style={{ color: active ? colors.background : colors.foreground, fontSize: 15, fontWeight: active ? "600" : "400" }}>{o.label}</Text>
+            <Text numberOfLines={1} style={{ color: active ? colors.background : colors.foreground, fontSize: small ? 14 : big && /^\d\+?$/.test(o.label) ? 20 : big && screenW < 350 ? 12.5 : big ? 15 : 16, fontWeight: active || big ? "600" : "400" }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -703,7 +610,7 @@ function MiniToggle({ options, value, onChange }: { options: { value: string; la
         <Pressable
           key={o.value}
           onPress={() => onChange(o.value)}
-          style={{ paddingHorizontal: 12, minHeight: 36, justifyContent: "center", backgroundColor: value === o.value ? colors.foreground : colors.background }}
+          style={{ paddingHorizontal: 13, minHeight: 46, justifyContent: "center", backgroundColor: value === o.value ? colors.foreground : colors.background }}
         >
           <Text style={{ color: value === o.value ? colors.background : colors.foreground, fontSize: 14, fontWeight: value === o.value ? "600" : "400" }}>{o.label}</Text>
         </Pressable>

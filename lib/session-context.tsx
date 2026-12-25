@@ -7,7 +7,7 @@ import {
 } from "react";
 import type { Session } from "@supabase/supabase-js";
 
-import { supabase } from "@/lib/supabase";
+import { readStoredSession, supabase } from "@/lib/supabase";
 import { loadDemoFlag, onDemoModeChange } from "@/lib/demo-mode";
 
 /**
@@ -32,16 +32,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     loadDemoFlag().then(setDemo);
     const off = onDemoModeChange(setDemo);
 
-    // 初期セッション取得（Supabase が止まっていても読み込み中のままにしない）
-    supabase.auth
-      .getSession()
-      .then(({ data: { session } }) => setSession(session))
+    // 端末にログイン情報があれば、サーバーを待たずに開く（圏外でも使える）。無ければ取得を待つ
+    readStoredSession()
+      .then(async (stored) => stored ?? (await supabase.auth.getSession()).data.session)
+      .then(setSession)
       .catch(() => setSession(null));
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session || event === "SIGNED_OUT") setSession(session);
     });
 
     return () => {

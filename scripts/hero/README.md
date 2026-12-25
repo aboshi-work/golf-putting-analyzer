@@ -2,7 +2,8 @@
 
 Blender（Cycles）で描いた 3D を、動画と静止画にしてアプリに入れている。
 
-- 芝・ボール（くぼみ362個）・カップ・旗は `scene.py` が作る。芝は1本ずつの葉を並べたもの
+- 芝・ボール（くぼみ362個）・カップ・旗は `scene.py` が作る。芝は1本ずつの葉を並べたもの（枯れ葉・刈り口・草の種類のまだら入り）。旗は布の計算で、結果は `素材フォルダ/flag-*.npy` に取っておく（計算の中身を変えたら消す）
+- 今の `golf-*.mp4`・`golf-*.webp`・`tutorial-*.mp4` は、2026-12-25 に芝・カップ・旗を作り直す前の絵。描き直すと新しい見た目になる
 - 背景と光は、本物のゴルフ場を360度撮影した写真 [limpopo_golf_course](https://polyhaven.com/a/limpopo_golf_course)（Poly Haven、CC0＝表示義務なしで自由に使える）
 - 動かない景色は1枚だけ描き、ボールと旗の周りだけを1コマずつ描いて `comp.py` で重ねる（1構図5〜10分、M4）
 
@@ -16,3 +17,10 @@ Blender（Cycles）で描いた 3D を、動画と静止画にしてアプリに
 4. 部品を描く: `HERO_ASSETS=素材フォルダ blender -b -P scripts/hero/scene.py -- start 部品/start tiles:1-240 96 100`
 5. 重ねる: `python3 scripts/hero/comp.py 部品/start golf-start 出力先`（Pillow・numpy・ffmpeg が要る）
 6. 出てきた mp4 を `assets/video/`、png を webp にして `assets/images/` に置く
+
+## 真上から見たグリーン（記録・振り返り・分析の図の下地）
+
+`green-top.py` が作る。素材は要らない（M4 で約10秒）。カップ・距離の輪・ボールは画面側（`components/green/putting-green.tsx`）で重ねるので、絵の中心がカップの位置になる。
+
+1. `blender -b -P scripts/hero/green-top.py -- 出力.png 40 1400`（出力 質 一辺px）
+2. webp（質82）にして `assets/images/green-top.webp` に置く

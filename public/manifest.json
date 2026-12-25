@@ -2,11 +2,12 @@
   "name": "パッティング分析",
   "short_name": "パット分析",
   "description": "紙のパッティングカードを撮影して読み取り、ストロークス・ゲインドで弱点と練習メニューを分析するゴルフアプリ",
+  "id": "/",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F4F1EA",
-  "theme_color": "#0E3B2A",
+  "background_color": "#0E3B2A",
+  "theme_color": "#FFFFFF",
   "lang": "ja",
   "icons": [
     {

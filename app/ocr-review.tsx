@@ -17,6 +17,7 @@ import { IconSymbol } from "@/components/ui/icon-symbol";
 import { useColors } from "@/hooks/use-colors";
 import { hapticSuccess } from "@/lib/haptics";
 import { clearOcrSession, getOcrSession, type SideResult } from "@/lib/ocr-session";
+import { removeCard } from "@/lib/photo-box";
 import { CARD_H, CARD_W, holeNumberFor, LR_OPTIONS, MISS_OPTIONS, PUTT_FOR_OPTIONS, UD_OPTIONS, type CardSide } from "@/lib/scorecard/layout";
 import { cardDateToYmd, rowHasData, rowToHole, validateRow, type OcrRow } from "@/lib/scorecard/ocr";
 import { getPutters, getRounds, saveHolesForRound, saveRound } from "@/lib/storage";
@@ -172,6 +173,7 @@ export default function OcrReviewScreen() {
         const created = await saveRound(newRound);
         roundId = created.id;
       }
+      if (session?.cardId) await removeCard(session.cardId).catch(() => undefined);
       clearOcrSession();
       hapticSuccess();
       // 新しく作ったラウンドは、続けて天気・グリーン・パターを入れてもらう（「あとで」で飛ばせる）

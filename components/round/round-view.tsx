@@ -1,17 +1,17 @@
 /**
- * ラウンド詳細の表示（題名・損得・グリーンマップ・ホールの表）。
+ * ラウンド詳細の表示（題名・損得・グリーンでの振り返り・ホールの表）。
  * 自分のラウンドと、見せてもらっている相手のラウンド（編集の入口なし）で共通。
  */
 import { useMemo, type ReactNode } from "react";
-import { Text, View } from "react-native";
+import { Text, View, useWindowDimensions } from "react-native";
 
 import { useDivergingColors } from "@/components/analysis/charts";
-import { GreenMapCard } from "@/components/analysis/green-map-card";
 import { formatStrokes, useHeroNumber } from "@/components/analysis/ui";
 import { HoleTable } from "@/components/round/hole-table";
+import { RoundReplay } from "@/components/round/round-replay";
 import { NUM_LIGHT, SERIF_FONT } from "@/constants/theme";
 import { useColors } from "@/hooks/use-colors";
-import { BASELINES, greenPoints, holeObservations, sgSummary, type BaselineId } from "@/lib/putting-stats";
+import { BASELINES, holeObservations, roundSgDisplay, sgSummary, type BaselineId } from "@/lib/putting-stats";
 import { LABELS, type Round } from "@/lib/types";
 
 export function useRoundView(round: Round | null, baseline: BaselineId) {
@@ -22,7 +22,6 @@ export function useRoundView(round: Round | null, baseline: BaselineId) {
     return {
       holes,
       sg: sgSummary(holes),
-      points: greenPoints(holes),
       sgByHole,
       played: holes.length,
       putts: holes.reduce((s, h) => s + h.total, 0),
@@ -58,6 +57,7 @@ export function RoundResult({
   baseline,
   actions,
   onPressHole,
+  initialHole,
 }: {
   round: Round;
   view: RoundViewData;
@@ -65,17 +65,21 @@ export function RoundResult({
   /** 結果の下に置くボタン（自分のラウンドだけ） */
   actions?: ReactNode;
   onPressHole?: (holeNumber: number) => void;
+  /** 最初に開いておくホール */
+  initialHole?: number;
 }) {
+  const { width: screenW } = useWindowDimensions();
   const colors = useColors();
   const pal = useDivergingColors();
   const heroNumber = useHeroNumber();
+  const shown = roundSgDisplay(view.sg.sgPer18, view.sg.holes);
   return (
     <>
               <View>
                 <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "400" }}>{`${BASELINES[baseline].label}と比べて（${view.played}H）`}</Text>
                 <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-                  <Text style={{ color: view.sg.sgPer18 >= 0 ? pal.gain : pal.loss, ...heroNumber }}>{formatStrokes(view.sg.sgPer18)}</Text>
-                  <Text style={{ color: colors.foreground, fontSize: 17, fontWeight: "400" }}>打 / 18H換算</Text>
+                  <Text style={{ color: view.sg.sgPer18 >= 0 ? pal.gain : pal.loss, ...heroNumber }}>{formatStrokes(shown.value)}</Text>
+                  <Text style={{ color: colors.foreground, fontSize: 17, fontWeight: "400" }}>{shown.unit}</Text>
                 </View>
                 <View style={{ flexDirection: "row", marginTop: 12 }}>
                   <Mini label="パット" value={`${view.putts}`} />
@@ -90,7 +94,9 @@ export function RoundResult({
 
               {actions}
 
-              {view.points.length > 0 && <GreenMapCard points={view.points} title="このラウンドのグリーンマップ" />}
+              <View style={{ marginHorizontal: -24, marginTop: 8 }}>
+                <RoundReplay holes={view.holes} width={Math.min(screenW, 760)} initialHole={initialHole} />
+              </View>
 
               {[
                 { title: "OUT（1〜9）", holes: round.holes.filter((h) => h.holeNumber <= 9) },
